@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MyTube</string>
+    <string name="title_activity_main">MyTube</string>
+    <string name="package_name">dev.mytube.engineering</string>
+    <string name="custom_url_scheme">dev.mytube.engineering</string>
+</resources>
