@@ -5,8 +5,15 @@ const config: CapacitorConfig = {
   appName: "MyTube",
   webDir: "out",
   server: {
+    url: "https://mytub.me",
     androidScheme: "https",
     cleartext: false,
+    allowNavigation: [
+      "mytub.me",
+      "*.mytub.me",
+      "*.supabase.co",
+      "accounts.google.com",
+    ],
   },
   plugins: {
     Preferences: {
