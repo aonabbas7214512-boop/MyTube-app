@@ -29,11 +29,11 @@ import type { TrackId } from "@/types/mytube";
 
 export function ImportPlaylistModal() {
   const router = useRouter();
-  const { importModalOpen, setImportModalOpen, addCustomCourse } = useMyTube();
+  const { user, importModalOpen, setImportModalOpen, addCustomCourse } = useMyTube();
 
   const [mode, setMode] = useState<"url" | "manual">("url");
   const [playlistInput, setPlaylistInput] = useState("");
-  const [trackId, setTrackId] = useState<TrackId>("artificial-intelligence");
+  const [trackId, setTrackId] = useState<TrackId>("ai-llms");
   const [showApiKey, setShowApiKey] = useState(false);
   const [apiKey, setApiKey] = useState("");
 
@@ -180,7 +180,9 @@ export function ImportPlaylistModal() {
               Add Playlist from YouTube
             </h2>
             <p className="mt-0.5 text-xs text-zinc-400">
-              Paste any YouTube playlist link to watch it ad-free with your personal notes.
+              {user
+                ? "Private to your account — synced across your devices and never published globally."
+                : "Guest mode saves privately on this device only. Sign in with Google to sync across devices."}
             </p>
           </div>
 

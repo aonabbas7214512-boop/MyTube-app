@@ -275,12 +275,15 @@ export const YouTubePlayerWrapper = forwardRef<
         const player = new window.YT.Player(targetEl, {
           height: "100%",
           width: "100%",
-          videoId: lecture.youtubeId,
+          ...(lecture.youtubeId ? { videoId: lecture.youtubeId } : {}),
           host: "https://www.youtube-nocookie.com",
           playerVars: {
             autoplay: 0,
             enablejsapi: 1,
             ...(safeOrigin ? { origin: safeOrigin } : {}),
+            ...(lecture.playlistId && !lecture.youtubeId
+              ? { listType: "playlist", list: lecture.playlistId }
+              : {}),
             controls: minimalMode ? 0 : 1,
             modestbranding: 1,
             rel: 0,
@@ -359,7 +362,7 @@ export const YouTubePlayerWrapper = forwardRef<
         playerRef.current = null;
       }
     };
-  }, [lecture.id, lecture.youtubeId, minimalMode, playerMode]);
+  }, [lecture.id, lecture.youtubeId, lecture.playlistId, minimalMode, playerMode]);
 
   // Apply playback speed updates live
   useEffect(() => {
@@ -453,7 +456,11 @@ export const YouTubePlayerWrapper = forwardRef<
                   </>
                 )}
               </div>
-              <span className="text-xs text-zinc-400">Video ID: {lecture.youtubeId}</span>
+              <span className="text-xs text-zinc-400">
+                {lecture.youtubeId
+                  ? `Video ID: ${lecture.youtubeId}`
+                  : `Playlist ID: ${lecture.playlistId ?? "N/A"}`}
+              </span>
             </div>
 
             <div className="my-auto space-y-3">

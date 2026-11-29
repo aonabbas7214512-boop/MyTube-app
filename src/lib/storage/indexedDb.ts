@@ -7,7 +7,7 @@ import type {
 } from "@/types/mytube";
 
 const DB_NAME = "mytube-engineering-db";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const STORES = {
   WATCH_PROGRESS: "watch_progress",
@@ -25,10 +25,14 @@ export const DEFAULT_TELEMETRY: StudyTelemetry = {
   streakDays: 1,
   lastActiveDate: "",
   trackSeconds: {
-    "fullstack-web": 0,
-    "artificial-intelligence": 0,
-    "embodied-ai": 0,
-    "systems-dsa": 0,
+    "web-dev": 0,
+    "backend-systems": 0,
+    "ai-llms": 0,
+    "dsa-cs": 0,
+    "mobile-eng": 0,
+    "cloud-devops": 0,
+    "database-systems": 0,
+    "robotics-ai": 0,
   },
 };
 
@@ -41,20 +45,35 @@ function openDatabase(): Promise<IDBDatabase | null> {
     try {
       const request = window.indexedDB.open(DB_NAME, DB_VERSION);
 
-      request.onupgradeneeded = () => {
+      request.onupgradeneeded = (event) => {
         const db = request.result;
+        const tx = request.transaction;
+        const oldVersion = event.oldVersion ?? 0;
+
         if (!db.objectStoreNames.contains(STORES.WATCH_PROGRESS)) {
           db.createObjectStore(STORES.WATCH_PROGRESS, { keyPath: "lectureId" });
+        } else if (oldVersion > 0 && oldVersion < 3 && tx) {
+          // Clear outdated fixture progress from earlier 4-track catalog
+          tx.objectStore(STORES.WATCH_PROGRESS).clear();
         }
+
         if (!db.objectStoreNames.contains(STORES.NOTES)) {
           db.createObjectStore(STORES.NOTES, { keyPath: "lectureId" });
         }
+
         if (!db.objectStoreNames.contains(STORES.OFFLINE_VAULT)) {
           db.createObjectStore(STORES.OFFLINE_VAULT, { keyPath: "lectureId" });
+        } else if (oldVersion > 0 && oldVersion < 3 && tx) {
+          // Clear outdated cached dummy/404 video entries
+          tx.objectStore(STORES.OFFLINE_VAULT).clear();
         }
+
         if (!db.objectStoreNames.contains(STORES.TELEMETRY)) {
           db.createObjectStore(STORES.TELEMETRY, { keyPath: "id" });
+        } else if (oldVersion > 0 && oldVersion < 3 && tx) {
+          tx.objectStore(STORES.TELEMETRY).clear();
         }
+
         if (!db.objectStoreNames.contains(STORES.CUSTOM_COURSES)) {
           db.createObjectStore(STORES.CUSTOM_COURSES, { keyPath: "id" });
         }

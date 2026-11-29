@@ -62,23 +62,15 @@ export function RoadmapTrackerView() {
   };
 
   const radarAxes: RadarAxisPoint[] = useMemo(() => {
-    const webPct = trackCompletionPct("fullstack-web");
-    const aiPct = trackCompletionPct("artificial-intelligence");
-    const embPct = trackCompletionPct("embodied-ai");
-    const sysPct = trackCompletionPct("systems-dsa");
-
-    const agentScore =
-      hydrated && watchProgress["ai-202"]?.status === "completed" ? 100 : aiPct;
-    const dsaScore =
-      hydrated && watchProgress["sys-202"]?.status === "completed" ? 100 : sysPct;
-
     return [
-      { label: "Web Dev", value: webPct },
-      { label: "AI Basics", value: aiPct },
-      { label: "AI Agents", value: agentScore },
-      { label: "Robotics AI", value: embPct },
-      { label: "C++ & Memory", value: sysPct },
-      { label: "Algorithms", value: dsaScore },
+      { label: "Web Dev", value: trackCompletionPct("web-dev") },
+      { label: "Backend", value: trackCompletionPct("backend-systems") },
+      { label: "AI & LLMs", value: trackCompletionPct("ai-llms") },
+      { label: "DSA & CS", value: trackCompletionPct("dsa-cs") },
+      { label: "Mobile", value: trackCompletionPct("mobile-eng") },
+      { label: "Cloud", value: trackCompletionPct("cloud-devops") },
+      { label: "Databases", value: trackCompletionPct("database-systems") },
+      { label: "Robotics", value: trackCompletionPct("robotics-ai") },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, watchProgress]);

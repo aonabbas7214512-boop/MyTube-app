@@ -1,17 +1,27 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
+import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import {
   ChevronDown,
   ChevronUp,
   Code2,
+  Download,
   Eraser,
+  FilePlus2,
   Loader2,
   Play,
   RotateCcw,
   Sparkles,
   Terminal,
+  Upload,
 } from "lucide-react";
+import { useMyTube } from "@/context/MyTubeProvider";
+import { detectPlatform } from "@/lib/capacitor/nativeBridge";
+import {
+  SANITIZED_MESSAGES,
+  getSanitizedErrorMessage,
+} from "@/lib/utils/formatError";
 import {
   LANGUAGE_CONFIGS,
   LANGUAGE_ORDER,
@@ -26,13 +36,64 @@ import {
   type CodeCompletionItem,
   type CompletionQueryResult,
 } from "@/lib/editorCompletions";
+import { MobileQuickKeys } from "@/components/player/MobileQuickKeys";
 import type { TrackId } from "@/types/mytube";
 
 interface LiveCodeLabProps {
   trackId?: TrackId;
 }
 
+const EXPORT_FILENAME_MAP: Record<CodeLanguage, string> = {
+  web: "index.html",
+  javascript: "main.js",
+  typescript: "main.ts",
+  python: "script.py",
+  cpp: "main.cpp",
+  php: "index.php",
+};
+
+function detectLanguageFromFilename(
+  filename: string,
+  fallback: CodeLanguage,
+): CodeLanguage {
+  const lower = filename.toLowerCase();
+  if (lower.endsWith(".html") || lower.endsWith(".htm") || lower.endsWith(".css")) {
+    return "web";
+  }
+  if (lower.endsWith(".js") || lower.endsWith(".mjs") || lower.endsWith(".cjs")) {
+    return "javascript";
+  }
+  if (lower.endsWith(".ts") || lower.endsWith(".tsx")) {
+    return "typescript";
+  }
+  if (lower.endsWith(".py")) {
+    return "python";
+  }
+  if (
+    lower.endsWith(".cpp") ||
+    lower.endsWith(".cc") ||
+    lower.endsWith(".cxx") ||
+    lower.endsWith(".c") ||
+    lower.endsWith(".h")
+  ) {
+    return "cpp";
+  }
+  if (lower.endsWith(".php")) {
+    return "php";
+  }
+  return fallback;
+}
+
 export function LiveCodeLab({ trackId }: LiveCodeLabProps) {
+  const {
+    hydrated,
+    isPro,
+    runsRemaining,
+    dailyRunsLimit,
+    consumeCodeRun,
+    setProModalOpen,
+  } = useMyTube();
+
   const initialLang = getDefaultLanguageForTrack(trackId);
   const [isOpen, setIsOpen] = useState(true);
   const [language, setLanguage] = useState<CodeLanguage>(initialLang);
@@ -51,8 +112,10 @@ export function LiveCodeLab({ trackId }: LiveCodeLabProps) {
   const [webPreviewDoc, setWebPreviewDoc] = useState<string>(
     LANGUAGE_CONFIGS.web.starterCode,
   );
+  const [fileStatusMsg, setFileStatusMsg] = useState<string | null>(null);
 
   const [activeLine, setActiveLine] = useState(1);
+  const [isEditorFocused, setIsEditorFocused] = useState(false);
   const [completionState, setCompletionState] = useState<CompletionQueryResult | null>(
     null,
   );
@@ -60,6 +123,17 @@ export function LiveCodeLab({ trackId }: LiveCodeLabProps) {
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const undoStackRef = useRef<
+    Record<CodeLanguage, Array<{ code: string; cursor: number }>>
+  >({
+    web: [],
+    javascript: [],
+    typescript: [],
+    python: [],
+    cpp: [],
+    php: [],
+  });
 
   const currentCode = codeByLang[language];
   const currentConfig = LANGUAGE_CONFIGS[language];
@@ -76,7 +150,47 @@ export function LiveCodeLab({ trackId }: LiveCodeLabProps) {
     setActiveLine(lineNum);
   };
 
+  const pushUndoSnapshot = (snapshotCode: string, cursorPos: number) => {
+    const stack = undoStackRef.current[language];
+    const last = stack[stack.length - 1];
+    if (last && last.code === snapshotCode) return;
+    stack.push({ code: snapshotCode, cursor: cursorPos });
+    if (stack.length > 60) {
+      stack.shift();
+    }
+  };
+
+  const handleUndo = () => {
+    const stack = undoStackRef.current[language];
+    const previous = stack.pop();
+    if (!previous) {
+      try {
+        document.execCommand("undo");
+      } catch {
+        // Ignore if native undo is unavailable
+      }
+      return;
+    }
+
+    setCodeByLang((prev) => ({
+      ...prev,
+      [language]: previous.code,
+    }));
+    setCompletionState(null);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      el.selectionStart = previous.cursor;
+      el.selectionEnd = previous.cursor;
+      syncActiveLine(el, previous.code);
+    });
+  };
+
   const handleCodeChange = (nextCode: string, cursorPos?: number) => {
+    const currentCursor = textareaRef.current?.selectionStart ?? currentCode.length;
+    pushUndoSnapshot(currentCode, currentCursor);
+
     setCodeByLang((prev) => ({
       ...prev,
       [language]: nextCode,
@@ -91,6 +205,27 @@ export function LiveCodeLab({ trackId }: LiveCodeLabProps) {
         setCompletionState(null);
       }
     }
+  };
+
+  const handleQuickKeyInsert = (
+    nextCode: string,
+    nextCursorStart: number,
+    nextCursorEnd = nextCursorStart,
+  ) => {
+    const currentCursor = textareaRef.current?.selectionStart ?? currentCode.length;
+    pushUndoSnapshot(currentCode, currentCursor);
+    setCodeByLang((prev) => ({
+      ...prev,
+      [language]: nextCode,
+    }));
+    setCompletionState(null);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.selectionStart = nextCursorStart;
+      el.selectionEnd = nextCursorEnd;
+      syncActiveLine(el, nextCode);
+    });
   };
 
   const handleAcceptCompletion = (item: CodeCompletionItem) => {
@@ -135,16 +270,37 @@ export function LiveCodeLab({ trackId }: LiveCodeLabProps) {
     el?.focus();
   };
 
+  const showFileStatus = (message: string) => {
+    setFileStatusMsg(message);
+    window.setTimeout(() => {
+      setFileStatusMsg((prev) => (prev === message ? null : prev));
+    }, 3000);
+  };
+
   const handleRunCode = async () => {
     if (running) return;
+    const allowed = await consumeCodeRun();
+    if (!allowed) {
+      return;
+    }
     setRunning(true);
     setCompletionState(null);
-    const execResult = await executeCode(language, currentCode);
-    if (language === "web" && execResult.htmlDoc !== undefined) {
-      setWebPreviewDoc(execResult.htmlDoc);
+    try {
+      const execResult = await executeCode(language, currentCode);
+      if (language === "web" && execResult.htmlDoc !== undefined) {
+        setWebPreviewDoc(execResult.htmlDoc);
+      }
+      setResult(execResult);
+    } catch (err) {
+      setResult({
+        stdout: "",
+        stderr: getSanitizedErrorMessage(err, SANITIZED_MESSAGES.runner),
+        durationMs: 0,
+        isError: true,
+      });
+    } finally {
+      setRunning(false);
     }
-    setResult(execResult);
-    setRunning(false);
   };
 
   const handleResetCode = () => {
@@ -159,6 +315,88 @@ export function LiveCodeLab({ trackId }: LiveCodeLabProps) {
     setResult(null);
     setCompletionState(null);
     setActiveLine(1);
+  };
+
+  const handleNewFile = () => {
+    const starter = LANGUAGE_CONFIGS[language].starterCode;
+    if (
+      currentCode !== starter &&
+      typeof window !== "undefined" &&
+      !window.confirm("Create a new file? Unsaved edits in this tab will be reset.")
+    ) {
+      return;
+    }
+    handleResetCode();
+    showFileStatus(`New ${EXPORT_FILENAME_MAP[language]} ready`);
+  };
+
+  const handleImportFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    try {
+      const content = await file.text();
+      const targetLang = detectLanguageFromFilename(file.name, language);
+      setLanguage(targetLang);
+      setCodeByLang((prev) => ({
+        ...prev,
+        [targetLang]: content,
+      }));
+      if (targetLang === "web") {
+        setWebPreviewDoc(content);
+      }
+      setResult(null);
+      setCompletionState(null);
+      setActiveLine(1);
+      showFileStatus(`Imported ${file.name}`);
+    } catch (err) {
+      showFileStatus(getSanitizedErrorMessage(err, SANITIZED_MESSAGES.fileIo));
+    }
+  };
+
+  const handleExportFile = async () => {
+    const filename = EXPORT_FILENAME_MAP[language];
+    const { isNative } = detectPlatform();
+
+    if (isNative) {
+      try {
+        await Filesystem.writeFile({
+          path: filename,
+          data: currentCode,
+          directory: Directory.Documents,
+          encoding: Encoding.UTF8,
+        });
+        showFileStatus(`Saved ${filename} to Documents`);
+        return;
+      } catch {
+        try {
+          await Filesystem.writeFile({
+            path: filename,
+            data: currentCode,
+            directory: Directory.Data,
+            encoding: Encoding.UTF8,
+          });
+          showFileStatus(`Saved ${filename}`);
+          return;
+        } catch {
+          // Fall through to browser download trigger
+        }
+      }
+    }
+
+    const blob = new Blob([currentCode], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showFileStatus(`Exported ${filename}`);
   };
 
   const handleClearOutput = () => {
@@ -304,25 +542,92 @@ export function LiveCodeLab({ trackId }: LiveCodeLabProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".html,.css,.js,.ts,.py,.cpp,.php,.json,.txt"
+                onChange={(e) => void handleImportFileChange(e)}
+                className="hidden"
+                aria-hidden="true"
+              />
+
+              <button
+                type="button"
+                onClick={handleNewFile}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/20 hover:text-white"
+                title="Create new file from starter template"
+              >
+                <FilePlus2 className="h-3.5 w-3.5" />
+                <span>+ New File</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/20 hover:text-white"
+                title="Import local code file"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Import File</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleExportFile()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/20 hover:text-white"
+                title={`Export as ${EXPORT_FILENAME_MAP[language]}`}
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Save / Export</span>
+              </button>
+
               <button
                 type="button"
                 onClick={handleResetCode}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/20 hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/20 hover:text-white"
                 title="Restore starter template"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>Reset Code</span>
+                <span>Reset</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleClearOutput}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/20 hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/20 hover:text-white"
                 title="Clear output"
               >
                 <Eraser className="h-3.5 w-3.5" />
-                <span>Clear Output</span>
+                <span>Clear</span>
               </button>
+
+              {hydrated && isPro ? (
+                <button
+                  type="button"
+                  onClick={() => setProModalOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#00E5FF] transition-colors hover:bg-[#00E5FF]/20"
+                  title="MyTube Pro active"
+                >
+                  <span>⚡ Pro • Unlimited</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setProModalOpen(true)}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+                    hydrated && runsRemaining <= 0
+                      ? "border-red-500/40 bg-red-500/15 text-red-200 hover:bg-red-500/25"
+                      : hydrated && runsRemaining <= 3
+                        ? "border-amber-500/35 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20"
+                        : "border-white/[0.1] bg-white/[0.04] text-zinc-300 hover:border-[#00E5FF]/40 hover:text-white"
+                  }`}
+                  title="Daily free code execution quota — click for Pro unlimited"
+                >
+                  <span>
+                    ⚡ Runs: {hydrated ? runsRemaining : dailyRunsLimit}/{dailyRunsLimit} remaining
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -344,6 +649,12 @@ export function LiveCodeLab({ trackId }: LiveCodeLabProps) {
               </button>
             </div>
           </div>
+
+          {fileStatusMsg && (
+            <div className="flex items-center justify-between rounded-lg border border-[#00E5FF]/25 bg-[#00E5FF]/10 px-3 py-1.5 text-xs text-[#cffafe]">
+              <span>{fileStatusMsg}</span>
+            </div>
+          )}
 
           {/* Responsive Editor + Output Split */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -408,6 +719,8 @@ export function LiveCodeLab({ trackId }: LiveCodeLabProps) {
                   onClick={(e) => syncActiveLine(e.currentTarget)}
                   onKeyUp={(e) => syncActiveLine(e.currentTarget)}
                   onSelect={(e) => syncActiveLine(e.currentTarget)}
+                  onFocus={() => setIsEditorFocused(true)}
+                  onBlur={() => setIsEditorFocused(false)}
                   onKeyDown={handleKeyDown}
                   spellCheck={false}
                   autoCapitalize="off"
@@ -470,6 +783,15 @@ export function LiveCodeLab({ trackId }: LiveCodeLabProps) {
                   </div>
                 )}
               </div>
+
+              {/* Mobile Quick-Key Accessory Strip (hidden on md+ desktop screens) */}
+              <MobileQuickKeys
+                textareaRef={textareaRef}
+                code={currentCode}
+                onInsertCode={handleQuickKeyInsert}
+                onUndo={handleUndo}
+                isEditorFocused={isEditorFocused}
+              />
             </div>
 
             {/* Output Console / Live Web Preview */}

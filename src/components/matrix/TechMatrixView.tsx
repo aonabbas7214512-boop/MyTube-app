@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  Binary,
   BookOpen,
   Bot,
   BrainCircuit,
@@ -11,12 +12,16 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  Cpu,
+  Cloud,
+  Database,
   Download,
   Globe,
+  Lock,
   Play,
   Plus,
   Search,
+  Server,
+  Smartphone,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -31,10 +36,14 @@ import { DownloadButton } from "@/components/vault/DownloadButton";
 import type { Course, TrackId } from "@/types/mytube";
 
 const TRACK_ICONS: Record<TrackId, React.ComponentType<{ className?: string }>> = {
-  "fullstack-web": Globe,
-  "artificial-intelligence": BrainCircuit,
-  "embodied-ai": Bot,
-  "systems-dsa": Cpu,
+  "web-dev": Globe,
+  "backend-systems": Server,
+  "ai-llms": BrainCircuit,
+  "dsa-cs": Binary,
+  "mobile-eng": Smartphone,
+  "cloud-devops": Cloud,
+  "database-systems": Database,
+  "robotics-ai": Bot,
 };
 
 interface CourseCardProps {
@@ -84,12 +93,12 @@ function CourseCard({
                 color: track.accentHex,
               }}
             >
-              {track.shortTitle}
+              {course.categoryLabel ?? track.shortTitle}
             </span>
             <span className="hidden rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[11px] font-medium text-zinc-300 sm:inline-block">
               {course.level}
             </span>
-            {course.isCustom && (
+            {course.isCustom && !course.isAdminManaged && (
               <span className="rounded-md border border-[#6366F1]/45 bg-[#6366F1]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#c7d2fe] sm:px-2 sm:text-[11px]">
                 Yours
               </span>
@@ -102,7 +111,7 @@ function CourseCard({
               <span>{course.totalHours}h</span>
               <span className="hidden sm:inline">· {course.lectures.length} lessons</span>
             </span>
-            {course.isCustom && (
+            {course.isCustom && !course.isAdminManaged && (
               <button
                 type="button"
                 onClick={() => void deleteCustomCourse(course.id)}
@@ -248,6 +257,9 @@ function CourseCard({
 export function TechMatrixView() {
   const {
     hydrated,
+    user,
+    globalCourses,
+    personalCourses,
     allCourses,
     preferences,
     updatePreferences,
@@ -256,6 +268,7 @@ export function TechMatrixView() {
     vault,
     findCourseById,
     setImportModalOpen,
+    signInWithGoogle,
   } = useMyTube();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -263,11 +276,16 @@ export function TechMatrixView() {
 
   // Gate client-persisted lists/filters behind hydrated to keep SSR and initial client render identical.
   const baseCourses = hydrated ? allCourses : COURSES;
+  const scopedGlobalCourses = hydrated ? globalCourses : COURSES;
+  const scopedPersonalCourses = useMemo(
+    () => (hydrated ? personalCourses : []),
+    [hydrated, personalCourses],
+  );
   const activeTrack = hydrated ? preferences.activeTrackFilter : "all";
 
-  const filteredCourses = useMemo(() => {
+  const matchesFilter = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return baseCourses.filter((course) => {
+    return (course: Course) => {
       if (activeTrack !== "all" && course.trackId !== activeTrack) return false;
       if (!q) return true;
       const matchCourse =
@@ -280,8 +298,18 @@ export function TechMatrixView() {
           l.keyConcepts.some((k) => k.toLowerCase().includes(q)),
       );
       return matchCourse || matchLecture;
-    });
-  }, [baseCourses, activeTrack, searchQuery]);
+    };
+  }, [activeTrack, searchQuery]);
+
+  const filteredGlobalCourses = useMemo(
+    () => scopedGlobalCourses.filter(matchesFilter),
+    [scopedGlobalCourses, matchesFilter],
+  );
+
+  const filteredPersonalCourses = useMemo(
+    () => scopedPersonalCourses.filter(matchesFilter),
+    [scopedPersonalCourses, matchesFilter],
+  );
 
   const resumeSession = useMemo(() => {
     if (!hydrated) return null;
@@ -494,23 +522,89 @@ export function TechMatrixView() {
         </div>
       </section>
 
-      {/* Course Cards: 2-per-row on Mobile, 2/3-col Grid on Desktop */}
+      {/* Featured Courses (Global Curriculum) */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-zinc-200">
-            Courses ({filteredCourses.length})
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-zinc-200">
+              Featured Courses ({filteredGlobalCourses.length})
+            </h2>
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#00E5FF]/30 bg-[#00E5FF]/10 px-2 py-0.5 text-[10px] font-medium text-[#00E5FF]">
+              <Globe className="h-3 w-3" />
+              <span>Global Curriculum</span>
+            </span>
+          </div>
         </div>
 
-        {filteredCourses.length === 0 ? (
+        {filteredGlobalCourses.length === 0 ? (
           <div className="glass-panel rounded-xl p-8 text-center">
             <p className="text-sm text-zinc-400">
-              No courses match &ldquo;{searchQuery}&rdquo;. Try clearing your search filter.
+              No featured courses match &ldquo;{searchQuery}&rdquo;. Try clearing your search filter.
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-2 items-start gap-2.5 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
-            {filteredCourses.map((course: Course) => (
+            {filteredGlobalCourses.map((course: Course) => (
+              <CourseCard
+                key={course.id}
+                course={course}
+                isExpanded={Boolean(expandedCourses[course.id])}
+                onToggleExpanded={toggleExpanded}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* My Custom Playlists (Strictly Private to Current User or Local Guest Storage) */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-zinc-200">
+              My Custom Playlists ({filteredPersonalCourses.length})
+            </h2>
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#6366F1]/35 bg-[#6366F1]/15 px-2 py-0.5 text-[10px] font-medium text-[#c7d2fe]">
+              <Lock className="h-3 w-3" />
+              <span>Private to You</span>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setImportModalOpen(true)}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition-colors hover:border-[#00E5FF]/40 hover:text-[#00E5FF]"
+          >
+            <Plus className="h-3 w-3" />
+            <span>Add Playlist</span>
+          </button>
+        </div>
+
+        {hydrated && !user && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-2.5 text-xs text-zinc-400">
+            <span>
+              Guest custom playlists are saved privately on this device only. Sign in to sync them across devices.
+            </span>
+            <button
+              type="button"
+              onClick={() => void signInWithGoogle()}
+              className="shrink-0 font-semibold text-[#00E5FF] hover:underline"
+            >
+              Sign in with Google
+            </button>
+          </div>
+        )}
+
+        {filteredPersonalCourses.length === 0 ? (
+          <div className="glass-panel rounded-xl border border-dashed border-white/[0.1] p-6 text-center">
+            <p className="text-xs text-zinc-400 sm:text-sm">
+              {scopedPersonalCourses.length === 0
+                ? "You haven't added any private playlists yet. Click \"Add Playlist\" to import your own YouTube videos."
+                : `No personal playlists match "${searchQuery}".`}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 items-start gap-2.5 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
+            {filteredPersonalCourses.map((course: Course) => (
               <CourseCard
                 key={course.id}
                 course={course}

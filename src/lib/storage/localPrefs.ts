@@ -1,6 +1,18 @@
-import type { UserPreferences } from "@/types/mytube";
+import type { TrackId, UserPreferences } from "@/types/mytube";
 
-const PREFS_KEY = "mytube:prefs:v1";
+const PREFS_KEY = "mytube:prefs:v2";
+const LEGACY_PREFS_KEY = "mytube:prefs:v1";
+
+const VALID_TRACK_IDS = new Set<TrackId>([
+  "web-dev",
+  "backend-systems",
+  "ai-llms",
+  "dsa-cs",
+  "mobile-eng",
+  "cloud-devops",
+  "database-systems",
+  "robotics-ai",
+]);
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   playbackSpeed: 1,
@@ -15,12 +27,30 @@ export function loadLocalPreferences(): UserPreferences {
     return DEFAULT_PREFERENCES;
   }
   try {
+    // Clear legacy v1 prefs & outdated last-lecture snapshots from older catalogs
+    if (window.localStorage.getItem(LEGACY_PREFS_KEY)) {
+      window.localStorage.removeItem(LEGACY_PREFS_KEY);
+      for (let i = window.localStorage.length - 1; i >= 0; i -= 1) {
+        const key = window.localStorage.key(i);
+        if (key && key.startsWith("mytube:last_lecture:")) {
+          window.localStorage.removeItem(key);
+        }
+      }
+    }
+
     const raw = window.localStorage.getItem(PREFS_KEY);
     if (!raw) return DEFAULT_PREFERENCES;
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
+    const validFilter =
+      parsed.activeTrackFilter === "all" ||
+      (parsed.activeTrackFilter && VALID_TRACK_IDS.has(parsed.activeTrackFilter))
+        ? parsed.activeTrackFilter
+        : "all";
+
     return {
       ...DEFAULT_PREFERENCES,
       ...parsed,
+      activeTrackFilter: validFilter,
     };
   } catch {
     return DEFAULT_PREFERENCES;

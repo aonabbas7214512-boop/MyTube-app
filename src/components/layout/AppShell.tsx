@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,11 +8,14 @@ import {
   AlertCircle,
   Award,
   BookOpen,
+  ChevronDown,
+  Crown,
   Download,
   Loader2,
   LogOut,
   Play,
   Plus,
+  Settings,
   Smartphone,
   Wifi,
   WifiOff,
@@ -20,6 +23,7 @@ import {
 } from "lucide-react";
 import { useMyTube } from "@/context/MyTubeProvider";
 import { ImportPlaylistModal } from "@/components/import/ImportPlaylistModal";
+import { ProUpgradeModal } from "@/components/pro/ProUpgradeModal";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -60,6 +64,13 @@ export function AppShell({ children, hideChrome = false }: AppShellProps) {
   const {
     hydrated,
     user,
+    isPro,
+    isAdmin,
+    runsRemaining,
+    dailyRunsLimit,
+    setProModalOpen,
+    systemNotice,
+    setSystemNotice,
     isAuthLoading,
     authError,
     clearAuthError,
@@ -72,6 +83,31 @@ export function AppShell({ children, hideChrome = false }: AppShellProps) {
   } = useMyTube();
 
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(e.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAccountMenuOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   const downloadedCount = hydrated
     ? Object.values(vault).filter((v) => v.status === "downloaded").length
@@ -192,37 +228,124 @@ export function AppShell({ children, hideChrome = false }: AppShellProps) {
 
               {/* Optional Google Account Controls */}
               {hydrated && user ? (
-                <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] py-1 pl-1.5 pr-2">
-                  {user.avatar && !avatarFailed ? (
-                    <Image
-                      src={user.avatar}
-                      alt={user.name}
-                      width={22}
-                      height={22}
-                      onError={() => setAvatarFailed(true)}
-                      className="h-5.5 w-5.5 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="flex h-5.5 w-5.5 items-center justify-center rounded-full bg-[#6366F1]/30 text-[11px] font-semibold text-[#c7d2fe]">
-                      {user.name.charAt(0).toUpperCase()}
-                    </span>
-                  )}
-                  <span
-                    className="hidden max-w-[110px] truncate text-xs font-medium text-zinc-200 md:inline"
-                    title={user.email}
-                  >
-                    {user.name.split(" ")[0]}
-                  </span>
+                <div ref={accountMenuRef} className="relative">
                   <button
                     type="button"
-                    disabled={isAuthLoading}
-                    onClick={() => void signOutUser()}
-                    title="Sign Out"
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-50 sm:min-h-0 sm:px-1.5 sm:py-0.5"
+                    aria-haspopup="menu"
+                    aria-expanded={accountMenuOpen}
+                    onClick={() => setAccountMenuOpen((prev) => !prev)}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] py-1 pl-1.5 pr-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.08] sm:min-h-0"
                   >
-                    <LogOut className="h-3 w-3" />
-                    <span className="hidden sm:inline">Sign Out</span>
+                    {user.avatar && !avatarFailed ? (
+                      <Image
+                        src={user.avatar}
+                        alt={user.name}
+                        width={22}
+                        height={22}
+                        onError={() => setAvatarFailed(true)}
+                        className="h-5.5 w-5.5 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-5.5 w-5.5 items-center justify-center rounded-full bg-[#6366F1]/30 text-[11px] font-semibold text-[#c7d2fe]">
+                        {user.name.charAt(0).toUpperCase()}
+                      </span>
+                    )}
+                    <span className="hidden max-w-[110px] truncate md:inline">
+                      {user.name.split(" ")[0]}
+                    </span>
+                    <span
+                      className={`hidden rounded-full px-1.5 py-0.5 text-[10px] font-semibold sm:inline-block ${
+                        isPro
+                          ? "border border-[#00E5FF]/40 bg-[#00E5FF]/15 text-[#00E5FF]"
+                          : "border border-white/[0.1] bg-white/[0.06] text-zinc-300"
+                      }`}
+                    >
+                      {isPro ? "Pro" : "Free"}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
                   </button>
+
+                  {accountMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label="Account menu"
+                      className="glass-panel-strong absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-white/[0.12] bg-[#101016] p-3 shadow-[0_18px_48px_rgba(0,0,0,0.85)]"
+                    >
+                      <div className="border-b border-white/[0.08] pb-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-xs font-semibold text-white">
+                            {user.name}
+                          </p>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              isPro
+                                ? "border border-[#00E5FF]/40 bg-[#00E5FF]/15 text-[#00E5FF]"
+                                : "border border-white/[0.1] bg-white/[0.06] text-zinc-300"
+                            }`}
+                          >
+                            {isPro ? "Pro" : "Free"}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] text-zinc-400">
+                          {user.email}
+                        </p>
+                        {!isPro && (
+                          <p className="mt-1.5 text-[11px] text-zinc-400">
+                            Code runs today:{" "}
+                            <span className="font-medium text-zinc-200">
+                              {runsRemaining}/{dailyRunsLimit} left
+                            </span>
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-2 space-y-1">
+                        {!isPro && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setAccountMenuOpen(false);
+                              setProModalOpen(true);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#00E5FF]/30 bg-[#00E5FF]/10 px-2.5 py-2 text-left text-xs font-semibold text-[#00E5FF] transition-colors hover:bg-[#00E5FF]/20"
+                          >
+                            <span className="flex items-center gap-1.5">
+                              <Crown className="h-3.5 w-3.5" />
+                              <span>Upgrade to Pro</span>
+                            </span>
+                            <span className="text-[10px] text-zinc-200">599 PKR</span>
+                          </button>
+                        )}
+
+                        {isAdmin && (
+                          <Link
+                            href="/admin"
+                            role="menuitem"
+                            onClick={() => setAccountMenuOpen(false)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-[#00E5FF]"
+                          >
+                            <Settings className="h-3.5 w-3.5 text-[#00E5FF]" />
+                            <span>Admin</span>
+                          </Link>
+                        )}
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={isAuthLoading}
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            void signOutUser();
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+                        >
+                          <LogOut className="h-3.5 w-3.5 text-zinc-400" />
+                          <span>Sign Out</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <button
@@ -243,6 +366,25 @@ export function AppShell({ children, hideChrome = false }: AppShellProps) {
               )}
             </div>
           </div>
+
+          {hydrated && systemNotice && (
+            <div className="border-t border-white/[0.08] bg-white/[0.03] px-4 py-2 text-xs text-zinc-300">
+              <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:px-2">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                  <span>{systemNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSystemNotice(null)}
+                  aria-label="Dismiss notice"
+                  className="rounded p-0.5 text-zinc-400 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
 
           {hydrated && authError && (
             <div className="border-t border-amber-500/25 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
@@ -313,6 +455,7 @@ export function AppShell({ children, hideChrome = false }: AppShellProps) {
       )}
 
       <ImportPlaylistModal />
+      <ProUpgradeModal />
     </div>
   );
 }

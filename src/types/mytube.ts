@@ -1,8 +1,12 @@
 export type TrackId =
-  | "fullstack-web"
-  | "artificial-intelligence"
-  | "embodied-ai"
-  | "systems-dsa";
+  | "web-dev"
+  | "backend-systems"
+  | "ai-llms"
+  | "dsa-cs"
+  | "mobile-eng"
+  | "cloud-devops"
+  | "database-systems"
+  | "robotics-ai";
 
 export type PlaybackSpeed = 1 | 1.25 | 1.5 | 2;
 
@@ -23,6 +27,7 @@ export interface Lecture {
   title: string;
   summary: string;
   youtubeId: string;
+  playlistId?: string;
   durationSeconds: number;
   estimatedSizeMb: number;
   chapters: ChapterMarker[];
@@ -41,9 +46,28 @@ export interface Course {
   totalHours: number;
   lectures: Lecture[];
   isCustom?: boolean;
+  isAdminManaged?: boolean;
+  isGlobal?: boolean;
+  createdBy?: string | null;
+  dbPlaylistRecordId?: string;
+  categoryLabel?: string;
   sourcePlaylistId?: string;
   thumbnailUrl?: string;
   importedAt?: number;
+}
+
+export interface CoursePlaylistRecord {
+  id: string;
+  playlist_id: string;
+  title: string;
+  description: string;
+  category: string;
+  thumbnail_url: string | null;
+  is_active: boolean;
+  is_global: boolean;
+  created_by: string | null;
+  display_order: number;
+  created_at: string;
 }
 
 export interface TechTrack {
@@ -122,4 +146,38 @@ export interface AuthUser {
   avatar?: string;
   provider: "google";
   signedInAt: number;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  is_pro: boolean;
+  is_admin?: boolean;
+  pro_expires_at?: string | null;
+  daily_run_count: number;
+  last_run_date: string;
+  created_at?: string;
+}
+
+export interface ProVerificationRecord {
+  trid: string;
+  screenshotUrl?: string;
+  submittedAt: number;
+  status: "pending";
+  email?: string;
+}
+
+export type PaymentRequestStatus = "pending" | "approved" | "rejected";
+
+export interface PaymentRequestRecord {
+  id: string;
+  user_id: string | null;
+  user_email: string;
+  trid: string;
+  screenshot_url: string;
+  status: PaymentRequestStatus;
+  amount: number;
+  admin_note?: string | null;
+  created_at: string;
+  reviewed_at?: string | null;
 }

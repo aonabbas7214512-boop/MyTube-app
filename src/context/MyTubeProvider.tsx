@@ -40,11 +40,36 @@ import {
   saveLocalPreferences,
 } from "@/lib/storage/localPrefs";
 import {
-  consumeGoogleRedirectResult,
+  getSupabaseSessionAuthUser,
   loadStoredAuthUser,
+  saveStoredAuthUser,
   signInWithGoogleClient,
   signOutGoogleClient,
 } from "@/lib/auth/googleAuth";
+import {
+  ADMIN_EMAIL,
+  FREE_DAILY_RUN_LIMIT,
+  expireUserProInDatabase,
+  getSupabaseClient,
+  getTodayDateString,
+  incrementGuestQuotaState,
+  incrementUserProfileRun,
+  isProExpired,
+  loadGuestQuotaState,
+  loadPendingProTrid,
+  mapSupabaseUserToAuthUser,
+  submitProPaymentWithReceipt,
+  syncUserProfile,
+  type SubmitPaymentOutcome,
+} from "@/lib/supabase/client";
+import {
+  deletePersonalPlaylistFromSupabase,
+  fetchUserFeedPlaylists,
+  hydratePlaylistItems,
+  loadCachedPlaylistItems,
+  playlistRecordToCourse,
+  savePersonalPlaylistToSupabase,
+} from "@/lib/supabase/courses";
 import type {
   AuthUser,
   Course,
@@ -53,9 +78,11 @@ import type {
   MilestoneBadge,
   NoteRecord,
   OfflineVaultRecord,
+  ProVerificationRecord,
   StudyTelemetry,
   TrackId,
   UserPreferences,
+  UserProfile,
   WatchProgressRecord,
 } from "@/types/mytube";
 
@@ -78,6 +105,24 @@ export interface BadgeProgressSummary {
 interface MyTubeContextValue {
   hydrated: boolean;
   user: AuthUser | null;
+  userProfile: UserProfile | null;
+  isPro: boolean;
+  isAdmin: boolean;
+  dailyRunsUsed: number;
+  dailyRunsLimit: number;
+  runsRemaining: number;
+  pendingTrid: ProVerificationRecord | null;
+  proModalOpen: boolean;
+  setProModalOpen: (open: boolean) => void;
+  systemNotice: string | null;
+  setSystemNotice: (msg: string | null) => void;
+  refreshUserProfile: () => Promise<void>;
+  consumeCodeRun: () => Promise<boolean>;
+  submitProPayment: (params: {
+    trid: string;
+    file: File;
+    emailOverride?: string;
+  }) => Promise<SubmitPaymentOutcome>;
   isAuthLoading: boolean;
   authError: string | null;
   clearAuthError: () => void;
@@ -85,7 +130,10 @@ interface MyTubeContextValue {
   signOutUser: () => Promise<void>;
   preferences: UserPreferences;
   customCourses: Course[];
+  globalCourses: Course[];
+  personalCourses: Course[];
   allCourses: Course[];
+  refreshDynamicCourses: () => Promise<void>;
   importModalOpen: boolean;
   setImportModalOpen: (open: boolean) => void;
   addCustomCourse: (course: Course) => Promise<void>;
@@ -134,9 +182,16 @@ const INITIAL_PLATFORM_STATUS: PlatformStatus = {
 export function MyTubeProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [guestRunCount, setGuestRunCount] = useState(0);
+  const [pendingTrid, setPendingTrid] = useState<ProVerificationRecord | null>(null);
+  const [proModalOpen, setProModalOpen] = useState(false);
+  const [systemNotice, setSystemNotice] = useState<string | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFERENCES);
+  const [dynamicGlobalCourses, setDynamicGlobalCourses] = useState<Course[]>([]);
+  const [dynamicPersonalCourses, setDynamicPersonalCourses] = useState<Course[]>([]);
   const [customCourses, setCustomCourses] = useState<Course[]>([]);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [watchProgress, setWatchProgress] = useState<Record<string, WatchProgressRecord>>({});
@@ -151,6 +206,8 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
 
   const telemetryRef = useRef<StudyTelemetry>(DEFAULT_TELEMETRY);
   const vaultRef = useRef<Record<string, OfflineVaultRecord>>({});
+  const userRef = useRef<AuthUser | null>(null);
+  const userProfileRef = useRef<UserProfile | null>(null);
 
   useEffect(() => {
     telemetryRef.current = telemetry;
@@ -161,8 +218,17 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
   }, [vault]);
 
   useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  useEffect(() => {
+    userProfileRef.current = userProfile;
+  }, [userProfile]);
+
+  useEffect(() => {
     let active = true;
     let unsubNetwork: (() => void) | undefined;
+    let unsubAuth: (() => void) | undefined;
 
     async function bootstrap() {
       const prefs = loadLocalPreferences();
@@ -174,7 +240,7 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
         telemetryData,
         quota,
         netStatus,
-        redirectUser,
+        sessionUser,
         storedUser,
       ] = await Promise.all([
         getAllWatchProgress(),
@@ -184,8 +250,22 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
         getTelemetry(),
         estimateBrowserStorageQuota(),
         getNativeNetworkStatus(),
-        consumeGoogleRedirectResult(),
+        getSupabaseSessionAuthUser(),
         loadStoredAuthUser(),
+      ]);
+
+      if (!active) return;
+
+      const supabase = getSupabaseClient();
+      const initialUser = sessionUser ?? (supabase ? null : storedUser);
+      const initialGuestQuota = loadGuestQuotaState();
+      const initialPendingTrid = loadPendingProTrid(initialUser?.uid);
+      const [initialProfile, feedPlaylists] = await Promise.all([
+        initialUser ? syncUserProfile(initialUser) : Promise.resolve(null),
+        fetchUserFeedPlaylists(initialUser?.uid ?? null).catch(() => ({
+          globalPlaylists: [],
+          personalPlaylists: [],
+        })),
       ]);
 
       if (!active) return;
@@ -217,10 +297,35 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
         lastActiveDate: telemetryData.lastActiveDate || todayKey,
       };
 
+      const legacyTrackMap: Record<string, TrackId> = {
+        "fullstack-web": "web-dev",
+        "artificial-intelligence": "ai-llms",
+        "embodied-ai": "robotics-ai",
+        "systems-dsa": "dsa-cs",
+      };
+      const normalizedCustomCourses = customCoursesList.map((course) => {
+        const mapped = legacyTrackMap[course.trackId as string];
+        return mapped ? { ...course, trackId: mapped } : course;
+      });
+
+      const mappedGlobal = feedPlaylists.globalPlaylists.map((rec) =>
+        playlistRecordToCourse(rec, loadCachedPlaylistItems(rec.playlist_id)),
+      );
+      const mappedPersonal = feedPlaylists.personalPlaylists.map((rec) =>
+        playlistRecordToCourse(rec, loadCachedPlaylistItems(rec.playlist_id)),
+      );
+
       setPreferences(prefs);
-      setUser(redirectUser ?? storedUser);
+      setUser(initialUser);
+      setUserProfile(initialProfile);
+      setGuestRunCount(initialGuestQuota.count);
+      setPendingTrid(initialPendingTrid);
+      setDynamicGlobalCourses(mappedGlobal);
+      setDynamicPersonalCourses(mappedPersonal);
       setCustomCourses(
-        [...customCoursesList].sort((a, b) => (b.importedAt ?? 0) - (a.importedAt ?? 0)),
+        [...normalizedCustomCourses].sort(
+          (a, b) => (b.importedAt ?? 0) - (a.importedAt ?? 0),
+        ),
       );
       setWatchProgress(progressMap);
       setNotes(notesMap);
@@ -236,6 +341,79 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
       });
       setHydrated(true);
 
+      // Background-hydrate dynamic playlist lesson lists when online
+      const allDynamicRecords = [
+        ...feedPlaylists.globalPlaylists,
+        ...feedPlaylists.personalPlaylists,
+      ];
+      if (allDynamicRecords.length > 0 && netStatus.connected) {
+        void (async () => {
+          for (const rec of allDynamicRecords) {
+            if (!active) return;
+            if (loadCachedPlaylistItems(rec.playlist_id)) continue;
+            const items = await hydratePlaylistItems(rec.playlist_id);
+            if (!active || !items || items.length === 0) continue;
+            const updatedCourse = playlistRecordToCourse(rec, items);
+            if (rec.is_global) {
+              setDynamicGlobalCourses((prev) =>
+                prev.map((c) => (c.id === updatedCourse.id ? updatedCourse : c)),
+              );
+            } else {
+              setDynamicPersonalCourses((prev) =>
+                prev.map((c) => (c.id === updatedCourse.id ? updatedCourse : c)),
+              );
+            }
+          }
+        })();
+      }
+
+      if (supabase) {
+        const {
+          data: { subscription },
+        } = supabase.auth.onAuthStateChange((_event, session) => {
+          if (!active) return;
+          if (session?.user) {
+            const nextUser = mapSupabaseUserToAuthUser(session.user);
+            setUser(nextUser);
+            setPendingTrid(loadPendingProTrid(nextUser.uid));
+            void saveStoredAuthUser(nextUser);
+            void syncUserProfile(nextUser).then((profile) => {
+              if (!active) return;
+              setUserProfile(profile);
+            });
+            void fetchUserFeedPlaylists(nextUser.uid).then((feed) => {
+              if (!active) return;
+              setDynamicGlobalCourses(
+                feed.globalPlaylists.map((rec) =>
+                  playlistRecordToCourse(rec, loadCachedPlaylistItems(rec.playlist_id)),
+                ),
+              );
+              setDynamicPersonalCourses(
+                feed.personalPlaylists.map((rec) =>
+                  playlistRecordToCourse(rec, loadCachedPlaylistItems(rec.playlist_id)),
+                ),
+              );
+            });
+          } else {
+            setUser(null);
+            setUserProfile(null);
+            setGuestRunCount(loadGuestQuotaState().count);
+            setPendingTrid(loadPendingProTrid());
+            setDynamicPersonalCourses([]);
+            void saveStoredAuthUser(null);
+            void fetchUserFeedPlaylists(null).then((feed) => {
+              if (!active) return;
+              setDynamicGlobalCourses(
+                feed.globalPlaylists.map((rec) =>
+                  playlistRecordToCourse(rec, loadCachedPlaylistItems(rec.playlist_id)),
+                ),
+              );
+            });
+          }
+        });
+        unsubAuth = () => subscription.unsubscribe();
+      }
+
       unsubNetwork = await subscribeNetworkChanges((status) => {
         if (!active) return;
         setPlatformStatus((prev) => ({
@@ -250,6 +428,7 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       active = false;
+      if (unsubAuth) unsubAuth();
       if (unsubNetwork) unsubNetwork();
     };
   }, []);
@@ -406,9 +585,83 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
     void saveTelemetry(updated);
   }, []);
 
+  const refreshDynamicCourses = useCallback(async () => {
+    const uid = userRef.current?.uid ?? null;
+    const feed = await fetchUserFeedPlaylists(uid).catch(() => ({
+      globalPlaylists: [],
+      personalPlaylists: [],
+    }));
+    setDynamicGlobalCourses(
+      feed.globalPlaylists.map((rec) =>
+        playlistRecordToCourse(rec, loadCachedPlaylistItems(rec.playlist_id)),
+      ),
+    );
+    setDynamicPersonalCourses(
+      feed.personalPlaylists.map((rec) =>
+        playlistRecordToCourse(rec, loadCachedPlaylistItems(rec.playlist_id)),
+      ),
+    );
+
+    for (const rec of [...feed.globalPlaylists, ...feed.personalPlaylists]) {
+      if (loadCachedPlaylistItems(rec.playlist_id)) continue;
+      const items = await hydratePlaylistItems(rec.playlist_id);
+      if (!items || items.length === 0) continue;
+      const updatedCourse = playlistRecordToCourse(rec, items);
+      if (rec.is_global) {
+        setDynamicGlobalCourses((prev) =>
+          prev.map((c) => (c.id === updatedCourse.id ? updatedCourse : c)),
+        );
+      } else {
+        setDynamicPersonalCourses((prev) =>
+          prev.map((c) => (c.id === updatedCourse.id ? updatedCourse : c)),
+        );
+      }
+    }
+  }, []);
+
+  const globalCourses = useMemo(() => {
+    const merged = [...dynamicGlobalCourses, ...COURSES];
+    const seen = new Set<string>();
+    return merged.filter((course) => {
+      if (seen.has(course.id)) return false;
+      seen.add(course.id);
+      return true;
+    });
+  }, [dynamicGlobalCourses]);
+
+  const personalCourses = useMemo(() => {
+    const activeUid = user?.uid ?? null;
+    const scopedLocal = customCourses.filter((c) => {
+      if (c.isGlobal) return false;
+      if (!c.createdBy) return true;
+      return activeUid ? c.createdBy === activeUid : false;
+    });
+
+    const merged = [...dynamicPersonalCourses, ...scopedLocal];
+    const seenIds = new Set<string>();
+    const seenPlaylistIds = new Set<string>();
+    return merged.filter((course) => {
+      if (seenIds.has(course.id)) return false;
+      if (course.sourcePlaylistId && seenPlaylistIds.has(course.sourcePlaylistId)) {
+        return false;
+      }
+      seenIds.add(course.id);
+      if (course.sourcePlaylistId) {
+        seenPlaylistIds.add(course.sourcePlaylistId);
+      }
+      return true;
+    });
+  }, [dynamicPersonalCourses, customCourses, user?.uid]);
+
   const allCourses = useMemo(() => {
-    return [...COURSES, ...customCourses];
-  }, [customCourses]);
+    const merged = [...globalCourses, ...personalCourses];
+    const seen = new Set<string>();
+    return merged.filter((course) => {
+      if (seen.has(course.id)) return false;
+      seen.add(course.id);
+      return true;
+    });
+  }, [globalCourses, personalCourses]);
 
   const findCourseById = useCallback(
     (courseId: string): Course | undefined => {
@@ -418,14 +671,65 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addCustomCourse = useCallback(async (course: Course) => {
-    await saveCustomCourse(course);
-    setCustomCourses((prev) => [course, ...prev.filter((c) => c.id !== course.id)]);
+    const activeUid = userRef.current?.uid ?? null;
+    let scopedCourse: Course = {
+      ...course,
+      isCustom: true,
+      isGlobal: false,
+      isAdminManaged: false,
+      createdBy: activeUid,
+    };
+
+    if (activeUid && course.sourcePlaylistId) {
+      const savedRemote = await savePersonalPlaylistToSupabase({
+        playlist_id: course.sourcePlaylistId,
+        title: course.title,
+        description: course.description,
+        category: course.categoryLabel ?? course.trackId,
+        thumbnail_url: course.thumbnailUrl,
+        userId: activeUid,
+      });
+      if (savedRemote.ok) {
+        scopedCourse = {
+          ...scopedCourse,
+          dbPlaylistRecordId: savedRemote.playlist.id,
+        };
+      }
+    }
+
+    await saveCustomCourse(scopedCourse);
+    setCustomCourses((prev) => [
+      scopedCourse,
+      ...prev.filter((c) => c.id !== scopedCourse.id),
+    ]);
   }, []);
 
-  const deleteCustomCourse = useCallback(async (courseId: string) => {
-    await removeCustomCourse(courseId);
-    setCustomCourses((prev) => prev.filter((c) => c.id !== courseId));
-  }, []);
+  const deleteCustomCourse = useCallback(
+    async (courseId: string) => {
+      const target =
+        personalCourses.find((c) => c.id === courseId) ??
+        customCourses.find((c) => c.id === courseId);
+
+      // Strictly prevent user deletion of global admin/curriculum courses
+      if (target?.isGlobal) {
+        return;
+      }
+
+      const activeUid = userRef.current?.uid ?? null;
+      const dbRecordId =
+        target?.dbPlaylistRecordId ??
+        (courseId.startsWith("pl-") ? courseId.slice(3) : undefined);
+
+      if (activeUid && dbRecordId) {
+        await deletePersonalPlaylistFromSupabase(dbRecordId, activeUid);
+      }
+
+      await removeCustomCourse(courseId);
+      setCustomCourses((prev) => prev.filter((c) => c.id !== courseId));
+      setDynamicPersonalCourses((prev) => prev.filter((c) => c.id !== courseId));
+    },
+    [personalCourses, customCourses],
+  );
 
   const getCourseProgress = useCallback(
     (courseId: string): CourseProgressSummary => {
@@ -527,26 +831,142 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
     setIsAuthLoading(true);
     setAuthError(null);
     const result = await signInWithGoogleClient();
-    setIsAuthLoading(false);
-    if (result.ok) {
-      setUser(result.user);
+    if (!result.ok) {
+      setIsAuthLoading(false);
+      setAuthError(result.error);
       return;
     }
-    setAuthError(result.error);
+    if (result.user) {
+      setUser(result.user);
+      const profile = await syncUserProfile(result.user);
+      setUserProfile(profile);
+    }
+    if (!result.redirecting) {
+      setIsAuthLoading(false);
+    }
   }, []);
 
   const signOutUser = useCallback(async () => {
     setIsAuthLoading(true);
     await signOutGoogleClient();
     setUser(null);
+    setUserProfile(null);
+    setGuestRunCount(loadGuestQuotaState().count);
+    setPendingTrid(loadPendingProTrid());
     setAuthError(null);
     setIsAuthLoading(false);
   }, []);
+
+  const refreshUserProfile = useCallback(async () => {
+    const activeUser = userRef.current;
+    if (!activeUser) return;
+    const synced = await syncUserProfile(activeUser);
+    userProfileRef.current = synced;
+    setUserProfile(synced);
+  }, []);
+
+  const consumeCodeRun = useCallback(async (): Promise<boolean> => {
+    const activeUser = userRef.current;
+    if (activeUser) {
+      let currentProfile =
+        userProfileRef.current ?? (await syncUserProfile(activeUser));
+
+      if (currentProfile.is_pro) {
+        if (isProExpired(currentProfile)) {
+          currentProfile = await expireUserProInDatabase(currentProfile);
+          userProfileRef.current = currentProfile;
+          setUserProfile(currentProfile);
+        } else {
+          return true;
+        }
+      }
+
+      const today = getTodayDateString();
+      const effectiveUsed =
+        !currentProfile.last_run_date || currentProfile.last_run_date < today
+          ? 0
+          : currentProfile.daily_run_count;
+
+      if (effectiveUsed >= FREE_DAILY_RUN_LIMIT) {
+        setProModalOpen(true);
+        return false;
+      }
+
+      const updated = await incrementUserProfileRun(currentProfile);
+      userProfileRef.current = updated;
+      setUserProfile(updated);
+      return true;
+    }
+
+    const guestState = loadGuestQuotaState();
+    if (guestState.count >= FREE_DAILY_RUN_LIMIT) {
+      setGuestRunCount(guestState.count);
+      setProModalOpen(true);
+      return false;
+    }
+
+    const nextGuestState = incrementGuestQuotaState();
+    setGuestRunCount(nextGuestState.count);
+    return true;
+  }, []);
+
+  const submitProPayment = useCallback(
+    async (params: { trid: string; file: File; emailOverride?: string }) => {
+      const outcome = await submitProPaymentWithReceipt({
+        ...params,
+        authUser: userRef.current,
+      });
+      if (outcome.ok) {
+        setPendingTrid(outcome.record);
+      }
+      return outcome;
+    },
+    [],
+  );
+
+  const isPro = Boolean(
+    userProfile?.is_pro && !isProExpired(userProfile),
+  );
+  const isAdmin = Boolean(
+    userProfile?.is_admin || user?.email?.toLowerCase() === ADMIN_EMAIL,
+  );
+  const dailyRunsLimit = FREE_DAILY_RUN_LIMIT;
+  const dailyRunsUsed = useMemo(() => {
+    if (user && userProfile) {
+      const today = getTodayDateString();
+      return !userProfile.last_run_date || userProfile.last_run_date < today
+        ? 0
+        : userProfile.daily_run_count;
+    }
+    return guestRunCount;
+  }, [user, userProfile, guestRunCount]);
+
+  const runsRemaining = useMemo(
+    () =>
+      isPro
+        ? Number.POSITIVE_INFINITY
+        : Math.max(0, dailyRunsLimit - dailyRunsUsed),
+    [isPro, dailyRunsLimit, dailyRunsUsed],
+  );
 
   const value = useMemo<MyTubeContextValue>(
     () => ({
       hydrated,
       user,
+      userProfile,
+      isPro,
+      isAdmin,
+      dailyRunsUsed,
+      dailyRunsLimit,
+      runsRemaining,
+      pendingTrid,
+      proModalOpen,
+      setProModalOpen,
+      systemNotice,
+      setSystemNotice,
+      refreshUserProfile,
+      consumeCodeRun,
+      submitProPayment,
       isAuthLoading,
       authError,
       clearAuthError,
@@ -554,7 +974,10 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
       signOutUser,
       preferences,
       customCourses,
+      globalCourses,
+      personalCourses,
       allCourses,
+      refreshDynamicCourses,
       importModalOpen,
       setImportModalOpen,
       addCustomCourse,
@@ -582,6 +1005,18 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
     [
       hydrated,
       user,
+      userProfile,
+      isPro,
+      isAdmin,
+      dailyRunsUsed,
+      dailyRunsLimit,
+      runsRemaining,
+      pendingTrid,
+      proModalOpen,
+      systemNotice,
+      refreshUserProfile,
+      consumeCodeRun,
+      submitProPayment,
       isAuthLoading,
       authError,
       clearAuthError,
@@ -589,7 +1024,10 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
       signOutUser,
       preferences,
       customCourses,
+      globalCourses,
+      personalCourses,
       allCourses,
+      refreshDynamicCourses,
       importModalOpen,
       addCustomCourse,
       deleteCustomCourse,

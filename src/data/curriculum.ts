@@ -2,538 +2,847 @@ import type { Course, MilestoneBadge, TechTrack, TrackId } from "@/types/mytube"
 
 export const TECH_TRACKS: TechTrack[] = [
   {
-    id: "fullstack-web",
+    id: "web-dev",
     code: "Web",
-    title: "Web Development",
+    title: "Web Dev (Frontend & React)",
     shortTitle: "Web Dev",
     tagline:
-      "Learn how websites render, build modern React apps, and scale backend services cleanly.",
+      "Master React, TypeScript, and modern Next.js App Router applications from scratch.",
     accentHex: "#00E5FF",
-    topics: [
-      "HTML & CSS Layout",
-      "Modern JavaScript & React",
-      "Backend APIs",
-      "Scaling Websites",
-    ],
+    topics: ["React & Hooks", "TypeScript", "Next.js App Router"],
     badgeId: "junior-architect",
   },
   {
-    id: "artificial-intelligence",
-    code: "AI",
-    title: "AI & Intelligent Systems",
-    shortTitle: "AI Systems",
+    id: "backend-systems",
+    code: "Backend",
+    title: "Backend & Distributed Systems",
+    shortTitle: "Backend",
     tagline:
-      "Understand language models, build document search (RAG), and design smart AI assistants.",
+      "Build production Node.js/Express APIs, load balancers, and scalable distributed systems.",
+    accentHex: "#38BDF8",
+    topics: ["Node.js & Express", "REST APIs", "System Design"],
+    badgeId: "junior-architect",
+  },
+  {
+    id: "ai-llms",
+    code: "AI & LLMs",
+    title: "AI Systems & LLMs",
+    shortTitle: "AI & LLMs",
+    tagline:
+      "Build neural networks and GPT transformers from scratch, plus production agentic AI workflows.",
     accentHex: "#6366F1",
-    topics: [
-      "How LLMs Work",
-      "Document Search (RAG)",
-      "AI Tool Use",
-      "Multi-Agent Teams",
-    ],
+    topics: ["Neural Nets", "GPT From Scratch", "Agentic AI"],
     badgeId: "autonomous-agent-builder",
   },
   {
-    id: "embodied-ai",
-    code: "Robotics",
-    title: "Robotics & Hardware AI",
-    shortTitle: "Robotics AI",
+    id: "dsa-cs",
+    code: "DSA & CS",
+    title: "Data Structures & CS Fundamentals",
+    shortTitle: "DSA & CS",
     tagline:
-      "Program robots with ROS 2, control motion, and connect 3D vision to physical actions.",
-    accentHex: "#22D3EE",
-    topics: [
-      "ROS 2 Basics",
-      "Robot Motion",
-      "3D Vision & Mapping",
-      "Vision-Action Models",
-    ],
-    badgeId: "embodied-ai-specialist",
+      "Harvard CS50 foundations, core data structures, and graph algorithms for technical mastery.",
+    accentHex: "#818CF8",
+    topics: ["CS50 Core", "Data Structures", "Graph Algorithms"],
+    badgeId: "junior-architect",
   },
   {
-    id: "systems-dsa",
-    code: "Core",
-    title: "Core Programming & Data Structures",
-    shortTitle: "Core & DSA",
+    id: "mobile-eng",
+    code: "Mobile",
+    title: "Mobile Engineering",
+    shortTitle: "Mobile",
     tagline:
-      "Master fast C++ memory management, operating system fundamentals, and classic algorithms.",
-    accentHex: "#818CF8",
-    topics: [
-      "C++ & Memory",
-      "Fast Data Layouts",
-      "Graphs & Algorithms",
-      "Operating Systems",
-    ],
+      "Ship cross-platform React Native, Flutter, and native Android mobile apps cleanly.",
+    accentHex: "#2DD4BF",
+    topics: ["React Native", "Native Android", "Flutter"],
     badgeId: "junior-architect",
+  },
+  {
+    id: "cloud-devops",
+    code: "Cloud",
+    title: "Cloud & DevOps",
+    shortTitle: "Cloud & DevOps",
+    tagline:
+      "Containerize services with Docker, orchestrate Kubernetes, automate CI/CD, and deploy on AWS.",
+    accentHex: "#A78BFA",
+    topics: ["Docker", "Kubernetes", "CI/CD & AWS"],
+    badgeId: "junior-architect",
+  },
+  {
+    id: "database-systems",
+    code: "Databases",
+    title: "Database Systems",
+    shortTitle: "Databases",
+    tagline:
+      "Design relational SQL schemas in PostgreSQL/MySQL and document stores with MongoDB.",
+    accentHex: "#34D399",
+    topics: ["SQL & Indexing", "PostgreSQL", "MongoDB NoSQL"],
+    badgeId: "junior-architect",
+  },
+  {
+    id: "robotics-ai",
+    code: "Robotics",
+    title: "Robotics & Physical AI",
+    shortTitle: "Robotics AI",
+    tagline:
+      "Build real robots with ROS 2, URDF simulation, control loops, and OpenCV computer vision.",
+    accentHex: "#22D3EE",
+    topics: ["ROS 2 & URDF", "Robot Control", "OpenCV Vision"],
+    badgeId: "embodied-ai-specialist",
   },
 ];
 
 export const COURSES: Course[] = [
   // =========================================================================
-  // TRACK 1: FULL-STACK WEB ARCHITECTURE
+  // 1. WEB DEV (FRONTEND & REACT)
   // =========================================================================
   {
-    id: "web-runtime-react-internals",
-    trackId: "fullstack-web",
-    title: "Browser Rendering, Modern JS & React Architecture",
-    instructor: "Frontend Systems Lab",
+    id: "web-react-nextjs-ts",
+    trackId: "web-dev",
+    title: "Modern React, TypeScript & Next.js Mastery",
+    instructor: "freeCodeCamp / Dave Gray / Mosh",
     level: "Beginner",
-    prerequisites: ["HTML5 / CSS3", "ES2023+ JavaScript"],
+    prerequisites: ["HTML & CSS", "JavaScript Basics"],
     description:
-      "A sequential deep dive from the browser critical rendering path and event loop microtasks to React reconciliation, Server Components, and state isolation.",
+      "Step-by-step path from React components and TypeScript fundamentals to full-stack Next.js App Router architecture.",
     outcomes: [
-      "Eliminate layout thrashing using GPU compositing layers",
-      "Understand the V8 call stack, microtask queue, and render frames",
-      "Architect React 19 concurrent trees with predictable hydration",
+      "Build modular React UIs with hooks and component state",
+      "Type components, props, and async APIs safely with TypeScript",
+      "Ship fast server and client routes using Next.js App Router",
     ],
-    totalHours: 3.4,
+    totalHours: 12.3,
     lectures: [
       {
-        id: "web-101",
-        courseId: "web-runtime-react-internals",
+        id: "web-1",
+        courseId: "web-react-nextjs-ts",
         index: 1,
-        title: "Critical Rendering Path, CSSOM & Layout Engines",
+        title: "React Tutorial for Beginners",
         summary:
-          "How Chromium parses HTML/CSS into DOM + CSSOM, computes layout geometry, paints layers, and composites frames at 60/120fps.",
-        youtubeId: "0IsTimWaFR0",
-        durationSeconds: 2640,
-        estimatedSizeMb: 185,
-        keyConcepts: ["DOM/CSSOM", "Reflow vs Repaint", "GPU Compositing", "CSS Containment"],
+          "Core React concepts including JSX, components, props, state management, and building interactive UIs.",
+        youtubeId: "SqcY0GlETPk",
+        durationSeconds: 4804,
+        estimatedSizeMb: 280,
+        keyConcepts: ["Components", "JSX", "Props & State", "Event Handling"],
         chapters: [
-          { id: "c1", title: "Tokenizing HTML & Building the DOM", startSeconds: 0 },
-          { id: "c2", title: "Style Recalculation & Specificity Cost", startSeconds: 540 },
-          { id: "c3", title: "Layout Geometry & Thrashing Traps", startSeconds: 1280 },
-          { id: "c4", title: "Paint Records & Compositor Threads", startSeconds: 1980 },
+          { id: "c1", title: "Introduction & Setup", startSeconds: 0 },
+          { id: "c2", title: "Creating Your First Component", startSeconds: 900 },
+          { id: "c3", title: "Managing State & Props", startSeconds: 2400 },
+          { id: "c4", title: "Building Reusable UI Controls", startSeconds: 3600 },
         ],
       },
       {
-        id: "web-102",
-        courseId: "web-runtime-react-internals",
+        id: "web-2",
+        courseId: "web-react-nextjs-ts",
         index: 2,
-        title: "JS Event Loop, Microtasks & Concurrent React Fiber",
+        title: "React & TypeScript – Course for Beginners",
         summary:
-          "Dissecting libuv/browser task queues, Promise microtasks, requestAnimationFrame, and how React Fiber schedules interruptible work.",
-        youtubeId: "cCOL7MC4Pl0",
-        durationSeconds: 3120,
-        estimatedSizeMb: 215,
-        keyConcepts: ["Event Loop", "Microtask Queue", "React Fiber", "Transitions"],
+          "Apply TypeScript to real React hooks, reducer patterns, refs, and strongly typed component interfaces.",
+        youtubeId: "FJDVKeh7RJI",
+        durationSeconds: 5579,
+        estimatedSizeMb: 325,
+        keyConcepts: ["Typed Props", "useState & useReducer", "Interfaces", "Refs"],
         chapters: [
-          { id: "c1", title: "Call Stack & Heap Allocation", startSeconds: 0 },
-          { id: "c2", title: "Macrotasks vs Microtasks Ordering", startSeconds: 780 },
-          { id: "c3", title: "Fiber Work-in-Progress Trees", startSeconds: 1640 },
-          { id: "c4", title: "Concurrent Rendering & Hydration Boundaries", startSeconds: 2410 },
+          { id: "c1", title: "TypeScript Setup in React", startSeconds: 0 },
+          { id: "c2", title: "Basic Types & Interfaces", startSeconds: 1200 },
+          { id: "c3", title: "Typing Hooks & State", startSeconds: 2700 },
+          { id: "c4", title: "Project Walkthrough", startSeconds: 4100 },
         ],
       },
       {
-        id: "web-103",
-        courseId: "web-runtime-react-internals",
+        id: "web-3",
+        courseId: "web-react-nextjs-ts",
         index: 3,
-        title: "RESTful MVC Backends, Connection Pools & Edge Scaling",
+        title: "TypeScript Full Course for Beginners (8 Hours)",
         summary:
-          "Designing clean MVC boundaries, idempotent REST endpoints, PostgreSQL connection pooling, Redis read-through caching, and horizontal load balancing.",
-        youtubeId: "F2EqECi-80E",
-        durationSeconds: 3900,
-        estimatedSizeMb: 270,
-        keyConcepts: ["REST Semantics", "MVC Isolation", "PgBouncer", "Consistent Hashing"],
+          "Complete TypeScript deep dive covering types, narrowing, generics, utility types, and React integration.",
+        youtubeId: "gieEQFIfgYc",
+        durationSeconds: 30117,
+        estimatedSizeMb: 640,
+        keyConcepts: ["Type Narrowing", "Generics", "Utility Types", "TS Config"],
         chapters: [
-          { id: "c1", title: "Stateless API Contracts & Idempotency", startSeconds: 0 },
-          { id: "c2", title: "Controller-Service-Repository Layering", startSeconds: 920 },
-          { id: "c3", title: "Caching Strategies & Cache Stampedes", startSeconds: 1960 },
-          { id: "c4", title: "Horizontal Scaling & Read Replicas", startSeconds: 2940 },
-        ],
-      },
-    ],
-  },
-  {
-    id: "distributed-web-scaling",
-    trackId: "fullstack-web",
-    title: "Distributed Web Systems & High-Throughput Scaling",
-    instructor: "Cloud Architecture Guild",
-    level: "Advanced",
-    prerequisites: ["HTTP/2 & TLS", "SQL Databases"],
-    description:
-      "Production system design for engineering teams: rate limiting, message queues, event-driven workers, CDN invalidation, and observability.",
-    outcomes: [
-      "Implement token-bucket rate limiters at the gateway tier",
-      "Decouple slow write paths with idempotent job queues",
-      "Diagnose tail latency (p99) using distributed tracing",
-    ],
-    totalHours: 2.8,
-    lectures: [
-      {
-        id: "web-201",
-        courseId: "distributed-web-scaling",
-        index: 1,
-        title: "Reverse Proxies, L4/L7 Load Balancing & TLS Termination",
-        summary:
-          "Packet flow from Anycast DNS through Envoy/Nginx L7 proxies, health checks, keep-alive pools, and backpressure handling.",
-        youtubeId: "K0Ta65OqQkY",
-        durationSeconds: 2880,
-        estimatedSizeMb: 198,
-        keyConcepts: ["L4 vs L7", "TLS Handshake", "Backpressure", "Circuit Breakers"],
-        chapters: [
-          { id: "c1", title: "Anycast Routing & Edge POPs", startSeconds: 0 },
-          { id: "c2", title: "L7 Routing & Connection Reuse", startSeconds: 740 },
-          { id: "c3", title: "Circuit Breaking & Retry Storms", startSeconds: 1750 },
+          { id: "c1", title: "Starter Setup & Basic Types", startSeconds: 0 },
+          { id: "c2", title: "Arrays, Objects & Functions", startSeconds: 5400 },
+          { id: "c3", title: "Classes, Interfaces & Generics", startSeconds: 14400 },
+          { id: "c4", title: "TypeScript with React", startSeconds: 22800 },
         ],
       },
       {
-        id: "web-202",
-        courseId: "distributed-web-scaling",
-        index: 2,
-        title: "Database Partitioning, Sharding & Eventual Consistency",
+        id: "web-4",
+        courseId: "web-react-nextjs-ts",
+        index: 4,
+        title: "Next.js Tutorial for Beginners (App Router & TypeScript)",
         summary:
-          "Vertical vs horizontal partitioning, shard keys, B-Tree vs LSM-Tree write amplification, and CAP theorem trade-offs in practice.",
-        youtubeId: "xpDnVSmNFX0",
-        durationSeconds: 3420,
-        estimatedSizeMb: 240,
-        keyConcepts: ["Sharding", "LSM-Trees", "Write Amplification", "CAP Trade-offs"],
-        chapters: [
-          { id: "c1", title: "Index Locality & B-Tree Page Splits", startSeconds: 0 },
-          { id: "c2", title: "Range vs Hash Sharding", startSeconds: 1090 },
-          { id: "c3", title: "Outbox Pattern & CDC Streams", startSeconds: 2300 },
-        ],
-      },
-    ],
-  },
-
-  // =========================================================================
-  // TRACK 2: ARTIFICIAL INTELLIGENCE (LLMs, GenAI, RAG, Agentic AI)
-  // =========================================================================
-  {
-    id: "llm-transformers-foundations",
-    trackId: "artificial-intelligence",
-    title: "LLM & Transformer Architecture From Scratch",
-    instructor: "Andrej Karpathy / Neural Systems",
-    level: "Advanced",
-    prerequisites: ["Python & PyTorch", "Linear Algebra"],
-    description:
-      "Build a generative pre-trained transformer byte-by-byte: tokenization, self-attention heads, KV caching, RoPE positional embeddings, and alignment.",
-    outcomes: [
-      "Implement scaled dot-product multi-head attention without abstractions",
-      "Calculate KV-cache memory footprints for long-context inference",
-      "Understand SFT, RLHF/DPO post-training dynamics",
-    ],
-    totalHours: 4.5,
-    lectures: [
-      {
-        id: "ai-101",
-        courseId: "llm-transformers-foundations",
-        index: 1,
-        title: "Let's Build GPT: Tokenization, Embeddings & Self-Attention",
-        summary:
-          "Constructing a character/BPE language model from scratch, deriving causal attention masks, residual streams, and LayerNorm.",
-        youtubeId: "kCc8FmEb1nY",
-        durationSeconds: 6960,
-        estimatedSizeMb: 460,
-        keyConcepts: ["Causal Attention", "Residual Stream", "BPE Tokenizer", "Cross-Entropy"],
-        chapters: [
-          { id: "c1", title: "Bigram Baseline & Loss Formulation", startSeconds: 0 },
-          { id: "c2", title: "Mathematical Trick in Self-Attention", startSeconds: 2100 },
-          { id: "c3", title: "Multi-Head Attention & FeedForward Blocks", startSeconds: 4250 },
-          { id: "c4", title: "Scaling Up & Sampling Dynamics", startSeconds: 5800 },
-        ],
-      },
-      {
-        id: "ai-102",
-        courseId: "llm-transformers-foundations",
-        index: 2,
-        title: "Intro to Large Language Models: Inference, Scaling & Security",
-        summary:
-          "Mental model of LLM pre-training, compute-optimal Chinchilla scaling, tool-use emergence, and prompt-injection threat models.",
-        youtubeId: "zjkBMFhNj_g",
-        durationSeconds: 3540,
-        estimatedSizeMb: 245,
-        keyConcepts: ["Scaling Laws", "Context Window", "Tool Use", "LLM Security"],
-        chapters: [
-          { id: "c1", title: "Compression View of Pre-Training", startSeconds: 0 },
-          { id: "c2", title: "Fine-Tuning & Assistant Persona", startSeconds: 1120 },
-          { id: "c3", title: "LLM OS & Multimodal Tool Loops", startSeconds: 2150 },
-          { id: "c4", title: "Jailbreaks, Data Poisoning & Guardrails", startSeconds: 2890 },
-        ],
-      },
-    ],
-  },
-  {
-    id: "rag-agentic-multiagent",
-    trackId: "artificial-intelligence",
-    title: "Production RAG, Agentic Frameworks & Multi-Agent Systems",
-    instructor: "Applied Agentics Institute",
-    level: "Advanced",
-    prerequisites: ["LLM APIs & Embeddings", "Async TypeScript / Python"],
-    description:
-      "Engineer deterministic retrieval pipelines and fault-tolerant autonomous agents with structured tool calling, memory graphs, and multi-agent handoffs.",
-    outcomes: [
-      "Build hybrid BM25 + dense vector retrieval with cross-encoder reranking",
-      "Design ReAct and plan-execute agent state machines with bounded loops",
-      "Coordinate supervisor-worker multi-agent swarms with eval harnesses",
-    ],
-    totalHours: 3.6,
-    lectures: [
-      {
-        id: "ai-201",
-        courseId: "rag-agentic-multiagent",
-        index: 1,
-        title: "Hybrid RAG: Chunking, HNSW Indexes & Reranking Evals",
-        summary:
-          "Moving beyond naive vector search using semantic chunking, reciprocal rank fusion (RRF), cross-encoder rerankers, and RAGAS metrics.",
-        youtubeId: "T-D1OfcDW1M",
-        durationSeconds: 2940,
-        estimatedSizeMb: 205,
-        keyConcepts: ["HNSW", "Reciprocal Rank Fusion", "Cross-Encoder", "Groundedness"],
-        chapters: [
-          { id: "c1", title: "Why Naive Fixed-Token Chunking Fails", startSeconds: 0 },
-          { id: "c2", title: "Dense + Sparse Hybrid Retrieval", startSeconds: 880 },
-          { id: "c3", title: "Reranking & Citation Verification", startSeconds: 1920 },
-        ],
-      },
-      {
-        id: "ai-202",
-        courseId: "rag-agentic-multiagent",
-        index: 2,
-        title: "Agentic Architectures: Tool Schemas, Memory & Planning",
-        summary:
-          "Finite state machines for autonomous agents: typed JSON schema tools, episodic vs semantic memory, reflection, and loop termination.",
-        youtubeId: "sal78ACtGTc",
-        durationSeconds: 3240,
-        estimatedSizeMb: 225,
-        keyConcepts: ["Tool Calling", "State Graphs", "Episodic Memory", "Sandboxing"],
-        chapters: [
-          { id: "c1", title: "Deterministic Workflows vs Autonomous Loops", startSeconds: 0 },
-          { id: "c2", title: "Structured Output & Schema Validation", startSeconds: 1020 },
-          { id: "c3", title: "Checkpointing & Human-in-the-Loop Gates", startSeconds: 2180 },
-        ],
-      },
-      {
-        id: "ai-203",
-        courseId: "rag-agentic-multiagent",
-        index: 3,
-        title: "Multi-Agent Orchestration, Consensus & Eval Harnesses",
-        summary:
-          "Designing multi-agent topologies (hierarchical, blackboard, debate), preventing cascading hallucinations, and running regression eval suites.",
-        youtubeId: "MOyl58TZ2KU",
-        durationSeconds: 3480,
-        estimatedSizeMb: 242,
-        keyConcepts: ["Multi-Agent", "Blackboard Pattern", "Trajectory Evals", "Cost Control"],
-        chapters: [
-          { id: "c1", title: "Topologies & Context Isolation", startSeconds: 0 },
-          { id: "c2", title: "Shared State & Conflict Resolution", startSeconds: 1180 },
-          { id: "c3", title: "Automated Trajectory Benchmarking", startSeconds: 2410 },
-        ],
-      },
-    ],
-  },
-
-  // =========================================================================
-  // TRACK 3: PHYSICAL & EMBODIED AI
-  // =========================================================================
-  {
-    id: "ros2-robotics-middleware",
-    trackId: "embodied-ai",
-    title: "ROS 2 Architecture, Kinematics & Real-Time Control",
-    instructor: "Autonomous Robotics Lab",
-    level: "Intermediate",
-    prerequisites: ["C++ or Python", "Rigid Body Mechanics"],
-    description:
-      "Master deterministic robotic software stacks: DDS pub/sub QoS profiles, URDF kinematic chains, TF2 transforms, and PID/MPC control loops.",
-    outcomes: [
-      "Configure ROS 2 DDS QoS for deterministic sensor telemetry",
-      "Solve forward and inverse kinematics using homogeneous transforms",
-      "Build closed-loop trajectory controllers in simulation",
-    ],
-    totalHours: 3.1,
-    lectures: [
-      {
-        id: "emb-101",
-        courseId: "ros2-robotics-middleware",
-        index: 1,
-        title: "ROS 2 Internals: DDS Middleware, Executors & QoS Profiles",
-        summary:
-          "How ROS 2 eliminates the single-master bottleneck with DDS discovery, real-time callback groups, and intra-process zero-copy IPC.",
-        youtubeId: "Gg25nGAqsNI",
-        durationSeconds: 2760,
-        estimatedSizeMb: 192,
-        keyConcepts: ["DDS Discovery", "QoS Reliability", "Executors", "Zero-Copy IPC"],
-        chapters: [
-          { id: "c1", title: "From ROS 1 Master to DDS Peer Discovery", startSeconds: 0 },
-          { id: "c2", title: "Nodes, Topics, Services & Actions", startSeconds: 820 },
-          { id: "c3", title: "Real-Time Executors & Deterministic Timing", startSeconds: 1840 },
-        ],
-      },
-      {
-        id: "emb-102",
-        courseId: "ros2-robotics-middleware",
-        index: 2,
-        title: "Forward & Inverse Kinematics, Jacobians & TF2 Trees",
-        summary:
-          "SE(3) transformation matrices, Denavit-Hartenberg parameters, velocity Jacobians, singularities, and numerical IK solvers.",
-        youtubeId: "Q-H5pT7h1sE",
-        durationSeconds: 3360,
-        estimatedSizeMb: 235,
-        keyConcepts: ["SE(3) Transforms", "DH Parameters", "Jacobian Matrix", "TF2 Tree"],
-        chapters: [
-          { id: "c1", title: "Rotation Matrices, Quaternions & SE(3)", startSeconds: 0 },
-          { id: "c2", title: "Forward Kinematics via DH Chains", startSeconds: 1120 },
-          { id: "c3", title: "Differential Kinematics & Damped Least Squares", startSeconds: 2290 },
-        ],
-      },
-    ],
-  },
-  {
-    id: "spatial-vision-vla",
-    trackId: "embodied-ai",
-    title: "Spatial AI, Visual SLAM & Vision-Language-Action Models",
-    instructor: "Embodied Intelligence Group",
-    level: "Advanced",
-    prerequisites: ["Computer Vision Basics", "ROS 2 Fundamentals"],
-    description:
-      "Bridge perception and physical actuation: visual-inertial odometry, 3D Gaussian/occupancy representations, and generalist VLA robot policies.",
-    outcomes: [
-      "Fuse IMU pre-integration with stereo visual features for 6-DoF SLAM",
-      "Represent dynamic 3D scenes via voxel grids and NeRF/3DGS",
-      "Deploy quantized Vision-Language-Action policies with safety shields",
-    ],
-    totalHours: 3.3,
-    lectures: [
-      {
-        id: "emb-201",
-        courseId: "spatial-vision-vla",
-        index: 1,
-        title: "Visual SLAM, Epipolar Geometry & Factor Graph Optimization",
-        summary:
-          "Essential/fundamental matrices, Bundle Adjustment, loop closure detection, and GTSAM factor graphs for drift-free localization.",
-        youtubeId: "z74h0yB9B3Y",
-        durationSeconds: 3180,
+          "Master Next.js App Router layouts, Server vs Client Components, routing, styling, and production builds.",
+        youtubeId: "ZVnjOPwW4ZA",
+        durationSeconds: 3775,
         estimatedSizeMb: 220,
-        keyConcepts: ["Epipolar Geometry", "Bundle Adjustment", "Loop Closure", "Factor Graphs"],
+        keyConcepts: ["App Router", "Server Components", "Routing", "Optimization"],
         chapters: [
-          { id: "c1", title: "Pinhole Camera & Epipolar Constraints", startSeconds: 0 },
-          { id: "c2", title: "Visual-Inertial Odometry Front-End", startSeconds: 1040 },
-          { id: "c3", title: "Non-Linear Least Squares & Pose Graphs", startSeconds: 2190 },
-        ],
-      },
-      {
-        id: "emb-202",
-        courseId: "spatial-vision-vla",
-        index: 2,
-        title: "Embodied Foundation Models: VLAs & Sim-to-Real Transfer",
-        summary:
-          "Tokenizing continuous robot actions, diffusion policies, domain randomization in Isaac/MuJoCo, and hardware-in-the-loop safety.",
-        youtubeId: "5t1vTLU7s40",
-        durationSeconds: 3540,
-        estimatedSizeMb: 248,
-        keyConcepts: ["VLA Policies", "Diffusion Action Heads", "Sim-to-Real", "Control Barriers"],
-        chapters: [
-          { id: "c1", title: "Action Chunking & Diffusion Transformers", startSeconds: 0 },
-          { id: "c2", title: "Domain Randomization & Tactile Sensing", startSeconds: 1250 },
-          { id: "c3", title: "Real-Time Inference & Control Barrier Functions", startSeconds: 2480 },
+          { id: "c1", title: "Next.js Project Structure", startSeconds: 0 },
+          { id: "c2", title: "Routing & Navigation", startSeconds: 950 },
+          { id: "c3", title: "Server vs Client Components", startSeconds: 1900 },
+          { id: "c4", title: "Data Fetching & Styling", startSeconds: 2850 },
         ],
       },
     ],
   },
 
   // =========================================================================
-  // TRACK 4: SYSTEMS & DSA
+  // 2. BACKEND & DISTRIBUTED SYSTEMS
   // =========================================================================
   {
-    id: "modern-cpp-memory",
-    trackId: "systems-dsa",
-    title: "Low-Level C++, Memory Management & Cache-Friendly Design",
-    instructor: "Systems Engineering Collective",
-    level: "Advanced",
-    prerequisites: ["C/C++ Syntax", "Pointers & References"],
+    id: "backend-node-system-design",
+    trackId: "backend-systems",
+    title: "Node.js, Express APIs & Distributed System Design",
+    instructor: "Traversy Media / freeCodeCamp / NeetCode",
+    level: "Intermediate",
+    prerequisites: ["JavaScript", "HTTP Basics"],
     description:
-      "Write mechanical-sympathy C++20/23: RAII ownership semantics, custom arena/slab allocators, CPU cache line alignment, and atomics.",
+      "Learn server-side Node.js and Express REST APIs before scaling up to load balancing, caching, and distributed system design.",
     outcomes: [
-      "Eliminate false sharing across CPU L1/L2 cache lines",
-      "Implement arena and pool allocators for deterministic latency",
-      "Reason accurately about acquire-release memory ordering",
+      "Build RESTful APIs with Express, routing, and authentication",
+      "Design scalable services using load balancers, caches, and queues",
+      "Reason clearly about system trade-offs in production architectures",
     ],
-    totalHours: 3.5,
+    totalHours: 11.4,
     lectures: [
       {
-        id: "sys-101",
-        courseId: "modern-cpp-memory",
+        id: "be-1",
+        courseId: "backend-node-system-design",
         index: 1,
-        title: "Data-Oriented Design, Cache Lines & Memory Layout",
+        title: "Node.js Crash Course",
         summary:
-          "Why pointer chasing destroys throughput, AoS vs SoA transformations, prefetching, and profiling L1/L3 cache misses.",
-        youtubeId: "rX0ItVEVjHc",
-        durationSeconds: 3420,
-        estimatedSizeMb: 238,
-        keyConcepts: ["Cache Lines", "SoA vs AoS", "False Sharing", "Data-Oriented Design"],
+          "Core Node.js runtime architecture, modules, file system, events, HTTP server creation, and deployment basics.",
+        youtubeId: "fBNz5xF-Kx4",
+        durationSeconds: 5407,
+        estimatedSizeMb: 310,
+        keyConcepts: ["Node Runtime", "FS & Path", "HTTP Server", "Events"],
         chapters: [
-          { id: "c1", title: "CPU Memory Hierarchy & Latency Numbers", startSeconds: 0 },
-          { id: "c2", title: "Struct Padding, Alignment & Hot/Cold Split", startSeconds: 980 },
-          { id: "c3", title: "Refactoring OOP Trees to Flat Arrays", startSeconds: 2210 },
+          { id: "c1", title: "What is Node.js & Setup", startSeconds: 0 },
+          { id: "c2", title: "Core Modules & File System", startSeconds: 1500 },
+          { id: "c3", title: "Building an HTTP Server", startSeconds: 3200 },
+          { id: "c4", title: "Routing & Static Assets", startSeconds: 4300 },
         ],
       },
       {
-        id: "sys-102",
-        courseId: "modern-cpp-memory",
+        id: "be-2",
+        courseId: "backend-node-system-design",
         index: 2,
-        title: "Custom Allocators, Smart Pointers & Lock-Free Atomics",
+        title: "Node.js and Express.js – Full Course",
         summary:
-          "Building linear arenas, pmr::memory_resource, intrusive reference counting, and SPSC lock-free ring buffers in C++20.",
-        youtubeId: "ZQFzMfHIxng",
-        durationSeconds: 3660,
-        estimatedSizeMb: 256,
-        keyConcepts: ["Arena Allocator", "std::pmr", "Memory Order", "Ring Buffer"],
+          "Hands-on backend engineering building full REST APIs, middleware pipelines, error handlers, and JWT auth.",
+        youtubeId: "Oe421EPjeBE",
+        durationSeconds: 29807,
+        estimatedSizeMb: 620,
+        keyConcepts: ["Express Middleware", "REST APIs", "JWT Auth", "MongoDB"],
         chapters: [
-          { id: "c1", title: "Anatomy of malloc/jemalloc Overhead", startSeconds: 0 },
-          { id: "c2", title: "Linear & Slab Allocators with std::pmr", startSeconds: 1150 },
-          { id: "c3", title: "Acquire-Release Semantics & Lock-Free Queues", startSeconds: 2450 },
+          { id: "c1", title: "Node Fundamentals & Async Patterns", startSeconds: 0 },
+          { id: "c2", title: "Express Routing & Middleware", startSeconds: 8400 },
+          { id: "c3", title: "Task Manager & Store API", startSeconds: 16800 },
+          { id: "c4", title: "JWT Authentication & Jobs API", startSeconds: 23400 },
+        ],
+      },
+      {
+        id: "be-3",
+        courseId: "backend-node-system-design",
+        index: 3,
+        title: "20 System Design Concepts Explained",
+        summary:
+          "Concise walkthrough of DNS, CDNs, load balancers, sharding, replication, caching, and message queues.",
+        youtubeId: "i53Gi_K3o7I",
+        durationSeconds: 700,
+        estimatedSizeMb: 65,
+        keyConcepts: ["Load Balancers", "Caching", "Sharding", "Message Queues"],
+        chapters: [
+          { id: "c1", title: "Scaling, CDNs & DNS", startSeconds: 0 },
+          { id: "c2", title: "Proxies, Load Balancing & Hashing", startSeconds: 240 },
+          { id: "c3", title: "Database Replication & Sharding", startSeconds: 480 },
+        ],
+      },
+      {
+        id: "be-4",
+        courseId: "backend-node-system-design",
+        index: 4,
+        title: "System Design – Step By Step Guide",
+        summary:
+          "End-to-end distributed architecture blueprint covering capacity estimation, data models, partitioning, and bottlenecks.",
+        youtubeId: "bUHFg8CZFws",
+        durationSeconds: 5010,
+        estimatedSizeMb: 295,
+        keyConcepts: ["High Availability", "CAP Theorem", "Consistent Hashing", "Queues"],
+        chapters: [
+          { id: "c1", title: "Requirements & Scale Estimation", startSeconds: 0 },
+          { id: "c2", title: "API & Storage Design", startSeconds: 1400 },
+          { id: "c3", title: "Scaling Read & Write Paths", startSeconds: 2900 },
+          { id: "c4", title: "Fault Tolerance & Monitoring", startSeconds: 4100 },
         ],
       },
     ],
   },
+
+  // =========================================================================
+  // 3. AI SYSTEMS & LLMs
+  // =========================================================================
   {
-    id: "os-architecture-algorithms",
-    trackId: "systems-dsa",
-    title: "OS Kernel Architecture, Virtual Memory & Core Algorithms",
-    instructor: "MIT / Systems Core",
-    level: "Advanced",
-    prerequisites: ["C++ Memory Model", "Discrete Math"],
+    id: "ai-karpathy-neural-llms",
+    trackId: "ai-llms",
+    title: "Neural Networks, GPT & Agentic AI Workflows",
+    instructor: "Andrej Karpathy / freeCodeCamp",
+    level: "Intermediate",
+    prerequisites: ["Python Basics", "High School Math"],
     description:
-      "Connect algorithmic complexity with hardware reality: page tables, syscalls, io_uring, shortest-path/flow graphs, and amortized analysis.",
+      "Build backpropagation, language models, and GPT transformers from scratch with Andrej Karpathy, then engineer agentic AI systems.",
     outcomes: [
-      "Trace virtual-to-physical address translation through 4-level page tables",
-      "Implement asynchronous I/O loops with epoll and io_uring concepts",
-      "Select optimal graph, heap, and dynamic programming structures",
+      "Implement autograd and backpropagation from scratch in Python",
+      "Construct multi-head causal self-attention and transformer blocks",
+      "Design autonomous agent workflows and tool-calling pipelines",
     ],
-    totalHours: 3.2,
+    totalHours: 31.6,
     lectures: [
       {
-        id: "sys-201",
-        courseId: "os-architecture-algorithms",
+        id: "ai-1",
+        courseId: "ai-karpathy-neural-llms",
         index: 1,
-        title: "Virtual Memory, Page Tables, TLB & Syscall Traps",
+        title: "Building micrograd: Intro to Neural Networks & Backprop",
         summary:
-          "Kernel vs user space transitions, MMU page walks, copy-on-write fork(), mmap zero-copy files, and TLB shootdowns.",
-        youtubeId: "59r4yrWTpcw",
-        durationSeconds: 3180,
-        estimatedSizeMb: 222,
-        keyConcepts: ["4-Level Paging", "TLB Misses", "Copy-on-Write", "mmap"],
+          "Construct a scalar-valued autograd engine and multi-layer perceptron from scratch to demystify backpropagation.",
+        youtubeId: "VMj-3S1tku0",
+        durationSeconds: 8752,
+        estimatedSizeMb: 440,
+        keyConcepts: ["Autograd", "Backpropagation", "Gradients", "MLP"],
         chapters: [
-          { id: "c1", title: "Privilege Rings & Trap Frames", startSeconds: 0 },
-          { id: "c2", title: "Page Table Walk & Huge Pages", startSeconds: 1020 },
-          { id: "c3", title: "Page Faults & Copy-on-Write Semantics", startSeconds: 2140 },
+          { id: "c1", title: "Derivatives & Intuition", startSeconds: 0 },
+          { id: "c2", title: "Building Value & Computation Graph", startSeconds: 2400 },
+          { id: "c3", title: "Backward Pass Automation", startSeconds: 5200 },
+          { id: "c4", title: "Training a Neural Net", startSeconds: 7100 },
         ],
       },
       {
-        id: "sys-202",
-        courseId: "os-architecture-algorithms",
+        id: "ai-2",
+        courseId: "ai-karpathy-neural-llms",
         index: 2,
-        title: "Graph Algorithms, Priority Queues & Amortized Complexity",
+        title: "Building makemore: Intro to Language Modeling",
         summary:
-          "Dijkstra with binary/Fibonacci heaps, Bellman-Ford, topological DAG scheduling, union-find with path compression, and DP optimization.",
-        youtubeId: "09_LlHjoEiY",
-        durationSeconds: 3480,
-        estimatedSizeMb: 244,
-        keyConcepts: ["Dijkstra", "Union-Find", "Topological Sort", "Amortized O(1)"],
+          "Transition from bigram count tables to PyTorch tensor operations and neural character-level language modeling.",
+        youtubeId: "PaCmpygFfXo",
+        durationSeconds: 7065,
+        estimatedSizeMb: 380,
+        keyConcepts: ["Bigram Model", "PyTorch Tensors", "Negative Log Likelihood", "Sampling"],
         chapters: [
-          { id: "c1", title: "Graph Representations: Adjacency List vs CSR", startSeconds: 0 },
-          { id: "c2", title: "Shortest Paths & Negative Cycle Detection", startSeconds: 1240 },
-          { id: "c3", title: "Disjoint Set Union & Dynamic Programming", startSeconds: 2400 },
+          { id: "c1", title: "Character Dataset & Bigram Counts", startSeconds: 0 },
+          { id: "c2", title: "Sampling & Vectorized PyTorch", startSeconds: 2100 },
+          { id: "c3", title: "Neural Network Formulation", startSeconds: 4500 },
+        ],
+      },
+      {
+        id: "ai-3",
+        courseId: "ai-karpathy-neural-llms",
+        index: 3,
+        title: "Let's Build GPT: From Scratch, in Code",
+        summary:
+          "Implement the full Transformer decoder (nanoGPT) with causal self-attention heads, residual connections, and LayerNorm.",
+        youtubeId: "kCc8FmEb1nY",
+        durationSeconds: 6980,
+        estimatedSizeMb: 375,
+        keyConcepts: ["Self-Attention", "Multi-Head", "Transformer Block", "GPT"],
+        chapters: [
+          { id: "c1", title: "Tokenization & Bigram Baseline", startSeconds: 0 },
+          { id: "c2", title: "Mathematical Trick in Self-Attention", startSeconds: 2100 },
+          { id: "c3", title: "Multi-Head Attention & FeedForward", startSeconds: 4250 },
+          { id: "c4", title: "Scaling & Text Generation", startSeconds: 5800 },
+        ],
+      },
+      {
+        id: "ai-4",
+        courseId: "ai-karpathy-neural-llms",
+        index: 4,
+        title: "Intro to Large Language Models & Agentic AI Workflows",
+        summary:
+          "Mental model of LLM pretraining, RLHF alignment, tool use, and end-to-end Agentic AI systems with LangGraph.",
+        youtubeId: "zjkBMFhNj_g",
+        durationSeconds: 3588,
+        estimatedSizeMb: 215,
+        keyConcepts: ["Pretraining", "Fine-Tuning", "Tool Use", "LLM Security"],
+        chapters: [
+          { id: "c1", title: "Compression View of Pretraining", startSeconds: 0 },
+          { id: "c2", title: "Fine-Tuning & Assistant Persona", startSeconds: 1120 },
+          { id: "c3", title: "LLM OS & Tool Calling", startSeconds: 2150 },
+          { id: "c4", title: "Security & Guardrails", startSeconds: 2890 },
+        ],
+      },
+      {
+        id: "ai-5",
+        courseId: "ai-karpathy-neural-llms",
+        index: 5,
+        title: "Agentic AI – Complete Course for Beginners",
+        summary:
+          "Comprehensive guide to building reliable AI agents, structured tool loops, memory, and multi-step orchestration.",
+        youtubeId: "Zy7EXDONlTY",
+        durationSeconds: 87352,
+        estimatedSizeMb: 780,
+        keyConcepts: ["AI Agents", "LangGraph", "RAG Tools", "Orchestration"],
+        chapters: [
+          { id: "c1", title: "Agent Foundations & Tool Calling", startSeconds: 0 },
+          { id: "c2", title: "State Graphs & Memory", startSeconds: 18000 },
+          { id: "c3", title: "RAG Integration & Multi-Agent Patterns", startSeconds: 45000 },
+        ],
+      },
+    ],
+  },
+
+  // =========================================================================
+  // 4. DATA STRUCTURES & ALGORITHMS / CS FUNDAMENTALS
+  // =========================================================================
+  {
+    id: "cs50-dsa-algorithms",
+    trackId: "dsa-cs",
+    title: "Harvard CS50, Data Structures & Graph Algorithms",
+    instructor: "Harvard CS50 / freeCodeCamp / Mosh",
+    level: "Beginner",
+    prerequisites: ["None (Starts from Scratch)"],
+    description:
+      "Build rock-solid computer science foundations from Harvard CS50 through arrays, trees, heaps, and Google-level graph algorithms.",
+    outcomes: [
+      "Understand memory, pointers, Big-O complexity, and recursion",
+      "Implement linked lists, stacks, queues, trees, and hash tables",
+      "Solve shortest-path, topological sort, and network flow graph problems",
+    ],
+    totalHours: 41.0,
+    lectures: [
+      {
+        id: "dsa-1",
+        courseId: "cs50-dsa-algorithms",
+        index: 1,
+        title: "Harvard CS50 – Full Computer Science University Course",
+        summary:
+          "Harvard's flagship intro covering C, memory, algorithms, data structures, Python, SQL, and web fundamentals.",
+        youtubeId: "8mAITcNt710",
+        durationSeconds: 89497,
+        estimatedSizeMb: 790,
+        keyConcepts: ["C & Memory", "Algorithms", "Python", "CS Fundamentals"],
+        chapters: [
+          { id: "c1", title: "Computational Thinking & C", startSeconds: 0 },
+          { id: "c2", title: "Arrays, Algorithms & Memory", startSeconds: 18000 },
+          { id: "c3", title: "Data Structures & Python", startSeconds: 45000 },
+          { id: "c4", title: "SQL, HTML/CSS & Flask", startSeconds: 68000 },
+        ],
+      },
+      {
+        id: "dsa-2",
+        courseId: "cs50-dsa-algorithms",
+        index: 2,
+        title: "Data Structures and Algorithms for Beginners",
+        summary:
+          "Clear, visual introduction to Big-O notation, arrays, linked lists, stacks, queues, and hash tables.",
+        youtubeId: "BBpAmxU_NQo",
+        durationSeconds: 4722,
+        estimatedSizeMb: 270,
+        keyConcepts: ["Big-O", "Arrays", "Linked Lists", "Stacks & Queues"],
+        chapters: [
+          { id: "c1", title: "Big-O Time & Space Complexity", startSeconds: 0 },
+          { id: "c2", title: "Dynamic Arrays & Linked Lists", startSeconds: 1400 },
+          { id: "c3", title: "Stacks, Queues & Hash Tables", startSeconds: 3100 },
+        ],
+      },
+      {
+        id: "dsa-3",
+        courseId: "cs50-dsa-algorithms",
+        index: 3,
+        title: "Data Structures Easy to Advanced Course",
+        summary:
+          "In-depth implementation of priority queues, Union-Find, binary search trees, Fenwick trees, and balanced AVL trees.",
+        youtubeId: "RBSGKlAvoiM",
+        durationSeconds: 28997,
+        estimatedSizeMb: 590,
+        keyConcepts: ["Binary Heaps", "Union-Find", "BST & AVL", "Suffix Arrays"],
+        chapters: [
+          { id: "c1", title: "Static/Dynamic Arrays & Linked Lists", startSeconds: 0 },
+          { id: "c2", title: "Priority Queues & Union-Find", startSeconds: 7200 },
+          { id: "c3", title: "Binary Search Trees & Hash Tables", startSeconds: 14400 },
+          { id: "c4", title: "Fenwick Trees & Balanced Trees", startSeconds: 21600 },
+        ],
+      },
+      {
+        id: "dsa-4",
+        courseId: "cs50-dsa-algorithms",
+        index: 4,
+        title: "Algorithms Course – Graph Theory Tutorial",
+        summary:
+          "Master BFS, DFS, Dijkstra, Bellman-Ford, Floyd-Warshall, Tarjan's SCCs, and Max Flow algorithms.",
+        youtubeId: "09_LlHjoEiY",
+        durationSeconds: 24279,
+        estimatedSizeMb: 540,
+        keyConcepts: ["BFS & DFS", "Dijkstra", "Topological Sort", "Max Flow"],
+        chapters: [
+          { id: "c1", title: "Graph Representations & Traversal", startSeconds: 0 },
+          { id: "c2", title: "Topological Sort & Shortest Paths", startSeconds: 7200 },
+          { id: "c3", title: "Bridges, Articulation Points & SCCs", startSeconds: 14400 },
+          { id: "c4", title: "Traveling Salesman & Network Flow", startSeconds: 19200 },
+        ],
+      },
+    ],
+  },
+
+  // =========================================================================
+  // 5. MOBILE ENGINEERING
+  // =========================================================================
+  {
+    id: "mobile-cross-platform-android",
+    trackId: "mobile-eng",
+    title: "React Native, Native Android & Flutter Engineering",
+    instructor: "freeCodeCamp / Programming with Mosh",
+    level: "Intermediate",
+    prerequisites: ["JavaScript or Java/Dart Basics"],
+    description:
+      "Learn cross-platform React Native and Flutter workflows alongside native Android architecture fundamentals.",
+    outcomes: [
+      "Build responsive mobile UIs for iOS and Android using React Native",
+      "Understand Android activities, layouts, RecyclerView, and lifecycle hooks",
+      "Manage cross-platform navigation, local persistence, and native APIs",
+    ],
+    totalHours: 50.4,
+    lectures: [
+      {
+        id: "mob-1",
+        courseId: "mobile-cross-platform-android",
+        index: 1,
+        title: "React Native Tutorial for Beginners",
+        summary:
+          "Build cross-platform iOS and Android apps with React Native core components, flexbox layouts, and Expo tooling.",
+        youtubeId: "0-S5a0eXPoc",
+        durationSeconds: 7590,
+        estimatedSizeMb: 410,
+        keyConcepts: ["Expo CLI", "Core Components", "Flexbox Layout", "Platform APIs"],
+        chapters: [
+          { id: "c1", title: "Expo Setup & Simulators", startSeconds: 0 },
+          { id: "c2", title: "Core Views, Text & Images", startSeconds: 1900 },
+          { id: "c3", title: "Responsive Layouts & Styling", startSeconds: 4100 },
+          { id: "c4", title: "Building Your First Screen", startSeconds: 5900 },
+        ],
+      },
+      {
+        id: "mob-2",
+        courseId: "mobile-cross-platform-android",
+        index: 2,
+        title: "Android Development for Beginners – Full Course",
+        summary:
+          "Native Android fundamentals covering Android Studio, Activities, Material UI, RecyclerView, and local persistence.",
+        youtubeId: "fis26HvvDII",
+        durationSeconds: 41786,
+        estimatedSizeMb: 680,
+        keyConcepts: ["Android Studio", "Activities", "Material UI", "RecyclerView"],
+        chapters: [
+          { id: "c1", title: "Android Studio & Project Anatomy", startSeconds: 0 },
+          { id: "c2", title: "UI Layouts & User Interaction", startSeconds: 10800 },
+          { id: "c3", title: "Lists, Intents & Lifecycle", startSeconds: 22000 },
+          { id: "c4", title: "Background Tasks & App Architecture", startSeconds: 33000 },
+        ],
+      },
+      {
+        id: "mob-3",
+        courseId: "mobile-cross-platform-android",
+        index: 3,
+        title: "Flutter Course for Beginners – Cross-Platform App Development",
+        summary:
+          "End-to-end cross-platform mobile development covering Dart, Flutter widget trees, state management, and Firebase.",
+        youtubeId: "VPvVD8t02U8",
+        durationSeconds: 131962,
+        estimatedSizeMb: 850,
+        keyConcepts: ["Dart Language", "Widget Tree", "State Management", "Deployment"],
+        chapters: [
+          { id: "c1", title: "Dart Language Crash Course", startSeconds: 0 },
+          { id: "c2", title: "Flutter Widgets & Navigation", startSeconds: 36000 },
+          { id: "c3", title: "State Management & Backend Auth", startSeconds: 78000 },
+          { id: "c4", title: "Testing & App Store Release", startSeconds: 108000 },
+        ],
+      },
+    ],
+  },
+
+  // =========================================================================
+  // 6. CLOUD & DEVOPS
+  // =========================================================================
+  {
+    id: "cloud-docker-k8s-aws",
+    trackId: "cloud-devops",
+    title: "Docker, Kubernetes, CI/CD & AWS Cloud Infrastructure",
+    instructor: "TechWorld with Nana / freeCodeCamp",
+    level: "Intermediate",
+    prerequisites: ["Command Line Basics", "Git Fundamentals"],
+    description:
+      "Master modern DevOps: package apps with Docker, orchestrate clusters on Kubernetes, automate GitHub Actions, and deploy on AWS.",
+    outcomes: [
+      "Containerize multi-service applications using Dockerfiles & Compose",
+      "Deploy pods, services, ConfigMaps, and Ingress on Kubernetes",
+      "Automate builds and container pushes with GitHub Actions CI/CD",
+    ],
+    totalHours: 21.2,
+    lectures: [
+      {
+        id: "ops-1",
+        courseId: "cloud-docker-k8s-aws",
+        index: 1,
+        title: "Docker Tutorial for Beginners (3-Hour Full Course)",
+        summary:
+          "Images vs containers, Dockerfiles, port binding, volumes, private registries, and multi-container Docker Compose.",
+        youtubeId: "3c-iBn73dDE",
+        durationSeconds: 9975,
+        estimatedSizeMb: 460,
+        keyConcepts: ["Containers", "Dockerfiles", "Volumes", "Docker Compose"],
+        chapters: [
+          { id: "c1", title: "What is Docker & Installing Locally", startSeconds: 0 },
+          { id: "c2", title: "Images, Containers & Debugging", startSeconds: 2600 },
+          { id: "c3", title: "Docker Compose & Networking", startSeconds: 5600 },
+          { id: "c4", title: "Writing Optimized Dockerfiles", startSeconds: 7900 },
+        ],
+      },
+      {
+        id: "ops-2",
+        courseId: "cloud-docker-k8s-aws",
+        index: 2,
+        title: "Kubernetes Tutorial for Beginners (4-Hour Full Course)",
+        summary:
+          "Kubernetes architecture, Pods, Services, Ingress, ConfigMaps, Secrets, StatefulSets, and Minikube deployment.",
+        youtubeId: "X48VuDVv0do",
+        durationSeconds: 13015,
+        estimatedSizeMb: 520,
+        keyConcepts: ["Pods & Services", "Ingress", "ConfigMaps", "StatefulSets"],
+        chapters: [
+          { id: "c1", title: "Kubernetes Architecture Explained", startSeconds: 0 },
+          { id: "c2", title: "Main Components: Pods, Services, Ingress", startSeconds: 3200 },
+          { id: "c3", title: "YAML Configuration & Minikube", startSeconds: 6800 },
+          { id: "c4", title: "Volumes, StatefulSets & Helm", startSeconds: 10200 },
+        ],
+      },
+      {
+        id: "ops-3",
+        courseId: "cloud-docker-k8s-aws",
+        index: 3,
+        title: "GitHub Actions Tutorial – CI/CD Pipeline with Docker",
+        summary:
+          "Build automated testing, Docker image builds, and registry deployment workflows triggered by Git pushes.",
+        youtubeId: "R8_veQiYBjI",
+        durationSeconds: 1950,
+        estimatedSizeMb: 140,
+        keyConcepts: ["GitHub Actions", "Workflows", "CI/CD", "Automated Builds"],
+        chapters: [
+          { id: "c1", title: "Workflow Events, Jobs & Runners", startSeconds: 0 },
+          { id: "c2", title: "Testing & Building Artifacts", startSeconds: 680 },
+          { id: "c3", title: "Pushing Docker Images Automatically", startSeconds: 1320 },
+        ],
+      },
+      {
+        id: "ops-4",
+        courseId: "cloud-docker-k8s-aws",
+        index: 4,
+        title: "AWS Certified Cloud Practitioner Course (CLF-C02)",
+        summary:
+          "Complete cloud infrastructure guide covering IAM, VPC networking, EC2 compute, S3 storage, RDS, and serverless AWS.",
+        youtubeId: "NhDYbskXRgc",
+        durationSeconds: 51472,
+        estimatedSizeMb: 710,
+        keyConcepts: ["IAM & Security", "EC2 & VPC", "S3 & RDS", "Cloud Architecture"],
+        chapters: [
+          { id: "c1", title: "Cloud Computing & Global Infra", startSeconds: 0 },
+          { id: "c2", title: "IAM, Compute (EC2/Lambda) & Storage", startSeconds: 14000 },
+          { id: "c3", title: "Networking, Databases & Billing", startSeconds: 32000 },
+        ],
+      },
+    ],
+  },
+
+  // =========================================================================
+  // 7. DATABASE SYSTEMS
+  // =========================================================================
+  {
+    id: "db-sql-postgres-nosql",
+    trackId: "database-systems",
+    title: "SQL, PostgreSQL, MySQL & MongoDB Architecture",
+    instructor: "freeCodeCamp / Fireship / Web Dev Simplified",
+    level: "Beginner",
+    prerequisites: ["Basic Programming"],
+    description:
+      "Master relational data modeling, joins, aggregations, PostgreSQL tooling, MySQL indexing, and NoSQL document design with MongoDB.",
+    outcomes: [
+      "Write clean SQL queries with joins, subqueries, and aggregations",
+      "Design normalized PostgreSQL & MySQL schemas with proper indexes",
+      "Model flexible document collections and schemas in MongoDB",
+    ],
+    totalHours: 9.5,
+    lectures: [
+      {
+        id: "db-1",
+        courseId: "db-sql-postgres-nosql",
+        index: 1,
+        title: "SQL Tutorial – Full Database Course for Beginners",
+        summary:
+          "Relational database design, primary/foreign keys, CRUD operations, joins, unions, triggers, and ER diagrams.",
+        youtubeId: "HXV3zeQKqGY",
+        durationSeconds: 15639,
+        estimatedSizeMb: 540,
+        keyConcepts: ["Relational Schema", "SQL Joins", "Aggregations", "ER Diagrams"],
+        chapters: [
+          { id: "c1", title: "Tables, Keys & Creating Databases", startSeconds: 0 },
+          { id: "c2", title: "SELECT Queries, Filtering & Functions", startSeconds: 4200 },
+          { id: "c3", title: "Joins, Nested Queries & Triggers", startSeconds: 9200 },
+          { id: "c4", title: "Designing an ER Diagram", startSeconds: 13000 },
+        ],
+      },
+      {
+        id: "db-2",
+        courseId: "db-sql-postgres-nosql",
+        index: 2,
+        title: "Learn PostgreSQL Tutorial – Full Course for Beginners",
+        summary:
+          "Hands-on PostgreSQL administration, psql CLI, constraints, grouping, foreign keys, and CSV imports/exports.",
+        youtubeId: "qw--VYLpxG4",
+        durationSeconds: 15574,
+        estimatedSizeMb: 535,
+        keyConcepts: ["PostgreSQL", "psql CLI", "Constraints", "UUIDs & Dates"],
+        chapters: [
+          { id: "c1", title: "Installing Postgres & psql CLI", startSeconds: 0 },
+          { id: "c2", title: "Filtering, Grouping & Aggregations", startSeconds: 4500 },
+          { id: "c3", title: "Constraints, Joins & Foreign Keys", startSeconds: 9800 },
+          { id: "c4", title: "Sequences, Extensions & UUIDs", startSeconds: 13200 },
+        ],
+      },
+      {
+        id: "db-3",
+        courseId: "db-sql-postgres-nosql",
+        index: 3,
+        title: "MySQL – The Basics (Learn SQL in 23 Easy Steps)",
+        summary:
+          "Fast-paced breakdown of MySQL tables, data types, B-Tree indexes, joins, and real-world relational patterns.",
+        youtubeId: "Cz3WcZLRaWc",
+        durationSeconds: 1037,
+        estimatedSizeMb: 95,
+        keyConcepts: ["MySQL", "Indexes", "Foreign Keys", "Query Speed"],
+        chapters: [
+          { id: "c1", title: "Relational Tables & Data Types", startSeconds: 0 },
+          { id: "c2", title: "Indexes & Query Performance", startSeconds: 420 },
+          { id: "c3", title: "Joins & Real-World Schema", startSeconds: 740 },
+        ],
+      },
+      {
+        id: "db-4",
+        courseId: "db-sql-postgres-nosql",
+        index: 4,
+        title: "MongoDB Crash Course",
+        summary:
+          "NoSQL document storage fundamentals, collections, CRUD queries, operators, projections, and indexing in MongoDB.",
+        youtubeId: "ofme2o29ngU",
+        durationSeconds: 1798,
+        estimatedSizeMb: 135,
+        keyConcepts: ["NoSQL Documents", "CRUD Operations", "Query Operators", "Collections"],
+        chapters: [
+          { id: "c1", title: "Documents vs Relational Tables", startSeconds: 0 },
+          { id: "c2", title: "MongoDB Shell & CRUD", startSeconds: 560 },
+          { id: "c3", title: "Complex Filters & Updates", startSeconds: 1200 },
+        ],
+      },
+    ],
+  },
+
+  // =========================================================================
+  // 8. ROBOTICS & PHYSICAL AI
+  // =========================================================================
+  {
+    id: "robotics-ros2-vision",
+    trackId: "robotics-ai",
+    title: "ROS 2 Mobile Robotics, URDF & Computer Vision",
+    instructor: "Articulated Robotics / freeCodeCamp",
+    level: "Intermediate",
+    prerequisites: ["Python or C++ Basics", "Linux Terminal"],
+    description:
+      "Design and simulate mobile robots in ROS 2 using URDF, Gazebo, ros2_control hardware interfaces, and Python OpenCV vision.",
+    outcomes: [
+      "Model robot links, joints, and sensors cleanly using URDF/Xacro",
+      "Simulate and drive differential-drive robots with ROS 2 & Gazebo",
+      "Process real-time camera feeds for detection and tracking with OpenCV",
+    ],
+    totalHours: 5.1,
+    lectures: [
+      {
+        id: "rob-1",
+        courseId: "robotics-ros2-vision",
+        index: 1,
+        title: "Mobile Robotics & ROS 2 System Overview",
+        summary:
+          "How real physical robots combine ROS 2 software nodes, motor controllers, lidar/camera sensors, and simulation.",
+        youtubeId: "OWeLUSzxMsw",
+        durationSeconds: 954,
+        estimatedSizeMb: 90,
+        keyConcepts: ["ROS 2 Architecture", "Hardware Stack", "Sensors", "Simulation"],
+        chapters: [
+          { id: "c1", title: "Why Build a ROS 2 Mobile Robot", startSeconds: 0 },
+          { id: "c2", title: "Compute, Actuators & Sensors Overview", startSeconds: 420 },
+        ],
+      },
+      {
+        id: "rob-2",
+        courseId: "robotics-ros2-vision",
+        index: 2,
+        title: "Creating a 3D Robot Model with URDF",
+        summary:
+          "Build kinematic links, joints, inertia tensors, and Xacro macros to visualize your robot in RViz.",
+        youtubeId: "BcjHyhV0kIs",
+        durationSeconds: 1638,
+        estimatedSizeMb: 130,
+        keyConcepts: ["URDF", "Xacro", "TF2 Transforms", "RViz"],
+        chapters: [
+          { id: "c1", title: "Links, Joints & Coordinate Frames", startSeconds: 0 },
+          { id: "c2", title: "Differential Drive Chassis & Wheels", startSeconds: 760 },
+          { id: "c3", title: "Visualizing Transforms in RViz", startSeconds: 1280 },
+        ],
+      },
+      {
+        id: "rob-3",
+        courseId: "robotics-ros2-vision",
+        index: 3,
+        title: "Driving Your Virtual Robot in ROS 2 & Gazebo",
+        summary:
+          "Add physics plugins and differential drive controllers to teleoperate and simulate robots in Gazebo.",
+        youtubeId: "IjFcr5r0nMs",
+        durationSeconds: 1376,
+        estimatedSizeMb: 115,
+        keyConcepts: ["Gazebo Physics", "cmd_vel", "Odometry", "Teleop"],
+        chapters: [
+          { id: "c1", title: "Gazebo Tags & Collision Meshes", startSeconds: 0 },
+          { id: "c2", title: "Differential Drive Plugin Setup", startSeconds: 650 },
+          { id: "c3", title: "Driving with Keyboard Teleop", startSeconds: 1050 },
+        ],
+      },
+      {
+        id: "rob-4",
+        courseId: "robotics-ros2-vision",
+        index: 4,
+        title: "ROS 2 Control Systems & Hardware Interfaces",
+        summary:
+          "Connect ros2_control controller managers to simulated actuators and real robot motor hardware.",
+        youtubeId: "8ByoP_oSdno",
+        durationSeconds: 1057,
+        estimatedSizeMb: 98,
+        keyConcepts: ["ros2_control", "Controller Manager", "Joint States", "Feedback"],
+        chapters: [
+          { id: "c1", title: "Hardware Interface Concepts", startSeconds: 0 },
+          { id: "c2", title: "Configuring Joint Controllers", startSeconds: 520 },
+        ],
+      },
+      {
+        id: "rob-5",
+        courseId: "robotics-ros2-vision",
+        index: 5,
+        title: "OpenCV Course – Full Computer Vision Tutorial with Python",
+        summary:
+          "Image transformations, edge detection, contours, color spaces, and real-time object/face detection with OpenCV.",
+        youtubeId: "oXlwWbU8l2o",
+        durationSeconds: 13302,
+        estimatedSizeMb: 495,
+        keyConcepts: ["OpenCV", "Edge Detection", "Contours", "Object Recognition"],
+        chapters: [
+          { id: "c1", title: "Reading Images, Video & Rescaling", startSeconds: 0 },
+          { id: "c2", title: "Blurring, Edge Cascades & Contours", startSeconds: 3600 },
+          { id: "c3", title: "Color Spaces, Masking & Thresholding", startSeconds: 7800 },
+          { id: "c4", title: "Face & Object Detection Models", startSeconds: 10800 },
         ],
       },
     ],
@@ -544,8 +853,8 @@ export const MILESTONE_BADGES: MilestoneBadge[] = [
   {
     id: "junior-architect",
     title: "Junior Architect",
-    subtitle: "Complete Web Development and Core Programming lessons",
-    trackIds: ["fullstack-web", "systems-dsa"],
+    subtitle: "Complete Web Dev, Backend, Databases, or Cloud & DSA lessons",
+    trackIds: ["web-dev", "backend-systems", "dsa-cs", "database-systems", "cloud-devops"],
     requiredLectures: 3,
     requiredHours: 1.5,
     accentHex: "#00E5FF",
@@ -553,8 +862,8 @@ export const MILESTONE_BADGES: MilestoneBadge[] = [
   {
     id: "autonomous-agent-builder",
     title: "Autonomous Agent Builder",
-    subtitle: "Finish AI & Intelligent Systems lessons on LLMs and agents",
-    trackIds: ["artificial-intelligence"],
+    subtitle: "Finish AI Systems & LLMs lessons on neural nets, GPT, and agents",
+    trackIds: ["ai-llms"],
     requiredLectures: 3,
     requiredHours: 1.5,
     accentHex: "#6366F1",
@@ -562,8 +871,8 @@ export const MILESTONE_BADGES: MilestoneBadge[] = [
   {
     id: "embodied-ai-specialist",
     title: "Embodied AI Specialist",
-    subtitle: "Complete Robotics & Hardware AI lessons on ROS 2 and vision",
-    trackIds: ["embodied-ai"],
+    subtitle: "Complete Robotics & Physical AI lessons on ROS 2 and OpenCV",
+    trackIds: ["robotics-ai"],
     requiredLectures: 3,
     requiredHours: 1.5,
     accentHex: "#22D3EE",
@@ -574,13 +883,18 @@ export function getCourseById(courseId: string): Course | undefined {
   return COURSES.find((c) => c.id === courseId);
 }
 
-export function getCourseWatchHref(course: Pick<Course, "id" | "isCustom">, lectureId?: string): string {
+export function getCourseWatchHref(
+  course: Pick<Course, "id" | "isCustom">,
+  lectureId?: string,
+): string {
   if (course.isCustom) {
     const params = new URLSearchParams({ course: course.id });
     if (lectureId) params.set("lecture", lectureId);
     return `/watch/custom?${params.toString()}`;
   }
-  return lectureId ? `/watch/${course.id}?lecture=${encodeURIComponent(lectureId)}` : `/watch/${course.id}`;
+  return lectureId
+    ? `/watch/${course.id}?lecture=${encodeURIComponent(lectureId)}`
+    : `/watch/${course.id}`;
 }
 
 export function getTrackById(trackId: TrackId): TechTrack | undefined {

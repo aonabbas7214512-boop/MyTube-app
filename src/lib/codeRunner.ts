@@ -1,4 +1,5 @@
 import type { TrackId } from "@/types/mytube";
+import { SANITIZED_MESSAGES } from "@/lib/utils/formatError";
 
 export type CodeLanguage =
   | "web"
@@ -179,9 +180,12 @@ export const LANGUAGE_ORDER: CodeLanguage[] = [
 ];
 
 export function getDefaultLanguageForTrack(trackId?: TrackId): CodeLanguage {
-  if (trackId === "systems-dsa") return "cpp";
-  if (trackId === "artificial-intelligence" || trackId === "embodied-ai") {
+  if (trackId === "dsa-cs") return "cpp";
+  if (trackId === "ai-llms" || trackId === "robotics-ai") {
     return "python";
+  }
+  if (trackId === "backend-systems" || trackId === "mobile-eng") {
+    return "typescript";
   }
   return "web";
 }
@@ -192,7 +196,7 @@ function runIsolatedJavaScript(code: string, timeoutMs = 4000): Promise<CodeExec
   if (typeof window === "undefined" || typeof Worker === "undefined") {
     return Promise.resolve({
       stdout: "",
-      stderr: "JavaScript sandbox worker is unavailable in this environment.",
+      stderr: SANITIZED_MESSAGES.runner,
       durationMs: 0,
       isError: true,
     });
@@ -267,14 +271,14 @@ function runIsolatedJavaScript(code: string, timeoutMs = 4000): Promise<CodeExec
       });
     };
 
-    worker.onerror = (err) => {
+    worker.onerror = () => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
       cleanup();
       resolve({
         stdout: "",
-        stderr: err.message || "Runtime error in JavaScript sandbox.",
+        stderr: SANITIZED_MESSAGES.runner,
         durationMs: Math.round(performance.now() - startedAt),
         isError: true,
       });
@@ -284,8 +288,7 @@ function runIsolatedJavaScript(code: string, timeoutMs = 4000): Promise<CodeExec
   });
 }
 
-const REMOTE_UNAVAILABLE_MESSAGE =
-  "Remote execution service unavailable. Please check internet connection or switch to HTML/JS for offline execution.";
+const REMOTE_UNAVAILABLE_MESSAGE = SANITIZED_MESSAGES.runner;
 
 const RETRYABLE_HTTP_STATUSES = new Set([401, 403, 429]);
 
@@ -449,7 +452,7 @@ async function runPistonCode(
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     return {
       stdout: "",
-      stderr: REMOTE_UNAVAILABLE_MESSAGE,
+      stderr: SANITIZED_MESSAGES.network,
       durationMs: 0,
       isError: true,
     };
