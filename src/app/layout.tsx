@@ -71,6 +71,7 @@ export const metadata: Metadata = {
     icon: "/logo.png?v=3",
     apple: "/logo.png?v=3",
   },
+  manifest: "/manifest.json",
 };
 
 export const viewport: Viewport = {
@@ -78,6 +79,29 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
+};
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "MyTube",
+  url: "https://mytub.me",
+  description:
+    "Distraction-free learning workspace to watch YouTube programming tutorials and practice coding simultaneously on one screen.",
+  applicationCategory: "EducationalApplication",
+  operatingSystem: "All",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+  },
+  featureList: [
+    "Split screen YouTube video player and code editor",
+    "In-browser multi-language code execution",
+    "Mobile-first Android code editor",
+    "Zero ad interruptions",
+    "Progress tracking across tech roadmaps",
+  ],
 };
 
 export default function RootLayout({
@@ -91,6 +115,12 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      </head>
       <body className="min-h-full bg-[#0a0a0c] text-[#f4f4f6] selection:bg-[#00E5FF]/25 selection:text-[#00E5FF]">
         <MyTubeProvider>{children}</MyTubeProvider>
         <AppDownloadBanner />
