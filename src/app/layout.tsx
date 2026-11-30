@@ -3,6 +3,7 @@ import React from "react";
 import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppDownloadBanner } from "@/components/AppDownloadBanner";
+import { Footer } from "@/components/Footer";
 import { MyTubeProvider } from "@/context/MyTubeProvider";
 import "./globals.css";
 
@@ -121,9 +122,14 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className="min-h-full bg-[#0a0a0c] text-[#f4f4f6] selection:bg-[#00E5FF]/25 selection:text-[#00E5FF]">
-        <MyTubeProvider>{children}</MyTubeProvider>
+      <body className="min-h-full flex flex-col bg-[#0a0a0c] text-[#f4f4f6] selection:bg-[#00E5FF]/25 selection:text-[#00E5FF]">
+        <MyTubeProvider>
+          <div className="flex-1 flex flex-col">
+            {children}
+          </div>
+        </MyTubeProvider>
         <AppDownloadBanner />
+        <Footer />
 
         {/* Cloudflare Web Analytics */}
         <Script
