@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import React from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppDownloadBanner } from "@/components/AppDownloadBanner";
 import { MyTubeProvider } from "@/context/MyTubeProvider";
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
     "practice coding online while watching video",
     "learn web dev ai python split screen",
     "progress tracking coding workspace",
-    "mytube app"
+    "mytube app",
   ],
   authors: [{ name: "MyTube" }],
   creator: "MyTube",
@@ -80,7 +81,19 @@ export const viewport: Viewport = {
 
 export default function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode;
-}) {
+}>) {
   return (
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <body className="min-h-full bg-[#0a0a0c] text-[#f4f4f6] selection:bg-[#00E5FF]/25 selection:text-[#00E5FF]">
+        <MyTubeProvider>{children}</MyTubeProvider>
+        <AppDownloadBanner />
+      </body>
+    </html>
+  );
+}
