@@ -15,25 +15,77 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MyTube — Focused Video Learning",
+  metadataBase: new URL("https://mytub.me"),
+  title: {
+    default: "MyTube — Watch YouTube & Code on the Same Screen (No Ads)",
+    template: "%s | MyTube",
+  },
   description:
-    "Watch structured courses without feeds, shorts, or ads across Web Development, AI, Robotics, and Core Programming.",
+    "Distraction-free learning: Watch any YouTube tutorial and practice coding in every language simultaneously on one screen. Built-in Android code editor, progress tracking, and zero ads.",
+  keywords: [
+    "watch youtube and code same screen",
+    "mobile code editor android",
+    "ad-free youtube coding tutorial",
+    "practice coding online while watching video",
+    "learn web dev ai python split screen",
+    "progress tracking coding workspace",
+    "mytube app"
+  ],
+  authors: [{ name: "MyTube" }],
+  creator: "MyTube",
+  publisher: "MyTube",
+  robots: {
+    index: true,
+    follow: true,
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "https://mytub.me",
+    siteName: "MyTube",
+    title: "MyTube — Watch YouTube & Code on the Same Screen",
+    description:
+      "Practice coding in every language directly beneath YouTube tutorials. Zero ads, Android mobile editor, and full tech progress tracking.",
+    images: [
+      {
+        url: "/logo.png",
+        width: 1200,
+        height: 630,
+        alt: "MyTube Split Screen Learning & Code Editor",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "MyTube — Watch YouTube & Code on the Same Screen",
+    description:
+      "No ads, split screen coding for every language, and built-in progress tracking for developers.",
+    images: ["/logo.png"],
+  },
+  icons: {
+    icon: "/logo.png?v=3",
+    apple: "/logo.png?v=3",
+  },
 };
 
 export const viewport: Viewport = {
   themeColor: "#0a0a0c",
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
       suppressHydrationWarning
     >
-      <head><link rel="icon" href="/logo.png?v=3" type="image/png" /><link rel="apple-touch-icon" href="/logo.png?v=3" /></head>
       <body className="min-h-full bg-[#0a0a0c] text-[#f4f4f6] selection:bg-[#00E5FF]/25 selection:text-[#00E5FF]">
         <MyTubeProvider>{children}</MyTubeProvider>
         <AppDownloadBanner />
