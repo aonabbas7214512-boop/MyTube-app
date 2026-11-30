@@ -38,6 +38,9 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+  verification: {
+    google: "S9JLHtEsROgWQnw6E3IgyCxF3tmB_kdsp2oC2nlhNnY",
+  },
   openGraph: {
     type: "website",
     locale: "en_US",
@@ -81,15 +84,3 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
-      suppressHydrationWarning
-    >
-      <body className="min-h-full bg-[#0a0a0c] text-[#f4f4f6] selection:bg-[#00E5FF]/25 selection:text-[#00E5FF]">
-        <MyTubeProvider>{children}</MyTubeProvider>
-        <AppDownloadBanner />
-      </body>
-    </html>
-  );
-}
