@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import React from "react";
+import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppDownloadBanner } from "@/components/AppDownloadBanner";
 import { MyTubeProvider } from "@/context/MyTubeProvider";
@@ -93,6 +94,13 @@ export default function RootLayout({
       <body className="min-h-full bg-[#0a0a0c] text-[#f4f4f6] selection:bg-[#00E5FF]/25 selection:text-[#00E5FF]">
         <MyTubeProvider>{children}</MyTubeProvider>
         <AppDownloadBanner />
+
+        {/* Cloudflare Web Analytics */}
+        <Script
+          src="https://static.cloudflareinsights.com/beacon.min.js"
+          strategy="afterInteractive"
+          data-cf-beacon='{"token": "3dc25d9656494f6fa83aed023f1653d3"}'
+        />
       </body>
     </html>
   );
