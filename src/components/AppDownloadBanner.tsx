@@ -27,7 +27,7 @@ export function AppDownloadBanner() {
           Not Now
         </button>
         <a
-          href="https://github.com/aonabbas7214512-boop/MyTube/releases/latest/download/MyTube.apk"
+          href="https://github.com/aonabbas7214512-boop/MyTube-app/releases/download/v1.0.1/MyTube.apk"
           download="MyTube.apk"
           target="_blank"
           rel="noopener noreferrer"
