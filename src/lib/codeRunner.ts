@@ -9,7 +9,16 @@ export type CodeLanguage =
   | "cpp"
   | "php";
 
-export type RemoteCodeLanguage = "typescript" | "python" | "cpp" | "php";
+export type RemoteCodeLanguage =
+  | "typescript"
+  | "python"
+  | "cpp"
+  | "php"
+  | "java"
+  | "go"
+  | "rust";
+
+export type WorkspaceExecutionLanguage = "javascript" | RemoteCodeLanguage;
 
 export interface LanguageConfig {
   id: CodeLanguage;
@@ -306,29 +315,90 @@ const REMOTE_EXECUTION_MIRRORS: RemoteMirror[] = [
 
 const REMOTE_LANGUAGE_SPECS: Record<
   RemoteCodeLanguage,
-  { pistonLanguage: string; pistonVersion: string; judge0Id: number }
+  {
+    pistonLanguage: string;
+    pistonVersion: string;
+    pistonFilename: string;
+    judge0Id: number;
+  }
 > = {
-  python: { pistonLanguage: "python", pistonVersion: "3.10.0", judge0Id: 100 },
-  cpp: { pistonLanguage: "c++", pistonVersion: "10.2.0", judge0Id: 105 },
-  php: { pistonLanguage: "php", pistonVersion: "8.2.3", judge0Id: 98 },
-  typescript: { pistonLanguage: "typescript", pistonVersion: "5.0.3", judge0Id: 101 },
+  python: {
+    pistonLanguage: "python",
+    pistonVersion: "3.10.0",
+    pistonFilename: "main.py",
+    judge0Id: 100,
+  },
+  cpp: {
+    pistonLanguage: "c++",
+    pistonVersion: "10.2.0",
+    pistonFilename: "main.cpp",
+    judge0Id: 105,
+  },
+  php: {
+    pistonLanguage: "php",
+    pistonVersion: "8.2.3",
+    pistonFilename: "main.php",
+    judge0Id: 98,
+  },
+  typescript: {
+    pistonLanguage: "typescript",
+    pistonVersion: "5.0.3",
+    pistonFilename: "main.ts",
+    judge0Id: 101,
+  },
+  java: {
+    pistonLanguage: "java",
+    pistonVersion: "15.0.2",
+    pistonFilename: "Main.java",
+    judge0Id: 91,
+  },
+  go: {
+    pistonLanguage: "go",
+    pistonVersion: "1.16.2",
+    pistonFilename: "main.go",
+    judge0Id: 107,
+  },
+  rust: {
+    pistonLanguage: "rust",
+    pistonVersion: "1.68.2",
+    pistonFilename: "main.rs",
+    judge0Id: 108,
+  },
 };
+
+const REMOTE_TIMEOUT_MS = 8000;
 
 function buildPistonPayload(language: RemoteCodeLanguage, code: string) {
   const spec = REMOTE_LANGUAGE_SPECS[language];
   return {
     language: spec.pistonLanguage,
     version: spec.pistonVersion,
-    files: [{ content: code }],
+    files: [{ name: spec.pistonFilename, content: code }],
   };
 }
 
 function buildJudge0Payload(language: RemoteCodeLanguage, code: string) {
   return {
     source_code: code,
-    // Judge0 CE verified IDs: 100=Python 3.12.5, 105=C++ GCC 14.1.0, 98=PHP 8.3.11, 101=TypeScript 5.6.2
     language_id: REMOTE_LANGUAGE_SPECS[language].judge0Id,
   };
+}
+
+async function fetchWithAbortTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = REMOTE_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 async function tryPistonMirror(
@@ -336,15 +406,18 @@ async function tryPistonMirror(
   language: RemoteCodeLanguage,
   code: string,
   startedAt: number,
-): Promise<{ result?: CodeExecutionResult; shouldFallback: boolean }> {
+): Promise<{ result?: CodeExecutionResult; shouldFallback: boolean; timedOut?: boolean }> {
   try {
-    const response = await fetch(url, {
-      method: "POST",
-      credentials: "omit",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(10000),
-      body: JSON.stringify(buildPistonPayload(language, code)),
-    });
+    const response = await fetchWithAbortTimeout(
+      url,
+      {
+        method: "POST",
+        credentials: "omit",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildPistonPayload(language, code)),
+      },
+      REMOTE_TIMEOUT_MS,
+    );
 
     if (!response.ok) {
       return {
@@ -381,8 +454,9 @@ async function tryPistonMirror(
         isError: hasErr,
       },
     };
-  } catch {
-    return { shouldFallback: true };
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === "AbortError";
+    return { shouldFallback: true, timedOut };
   }
 }
 
@@ -391,15 +465,18 @@ async function tryJudge0Mirror(
   language: RemoteCodeLanguage,
   code: string,
   startedAt: number,
-): Promise<{ result?: CodeExecutionResult; shouldFallback: boolean }> {
+): Promise<{ result?: CodeExecutionResult; shouldFallback: boolean; timedOut?: boolean }> {
   try {
-    const response = await fetch(url, {
-      method: "POST",
-      credentials: "omit",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(12000),
-      body: JSON.stringify(buildJudge0Payload(language, code)),
-    });
+    const response = await fetchWithAbortTimeout(
+      url,
+      {
+        method: "POST",
+        credentials: "omit",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildJudge0Payload(language, code)),
+      },
+      REMOTE_TIMEOUT_MS,
+    );
 
     if (!response.ok) {
       return {
@@ -438,8 +515,9 @@ async function tryJudge0Mirror(
         isError: hasErr,
       },
     };
-  } catch {
-    return { shouldFallback: true };
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === "AbortError";
+    return { shouldFallback: true, timedOut };
   }
 }
 
@@ -458,6 +536,8 @@ async function runPistonCode(
     };
   }
 
+  let sawTimeout = false;
+
   for (const mirror of REMOTE_EXECUTION_MIRRORS) {
     const attempt =
       mirror.kind === "piston"
@@ -467,6 +547,9 @@ async function runPistonCode(
     if (attempt.result) {
       return attempt.result;
     }
+    if (attempt.timedOut) {
+      sawTimeout = true;
+    }
     if (!attempt.shouldFallback) {
       break;
     }
@@ -474,7 +557,9 @@ async function runPistonCode(
 
   return {
     stdout: "",
-    stderr: REMOTE_UNAVAILABLE_MESSAGE,
+    stderr: sawTimeout
+      ? "Execution timed out after 8 seconds. Please check your code or try again."
+      : REMOTE_UNAVAILABLE_MESSAGE,
     durationMs: Math.round(performance.now() - startedAt),
     isError: true,
   };
@@ -496,6 +581,61 @@ export async function executeCode(
 
   if (language === "javascript") {
     return runIsolatedJavaScript(code);
+  }
+
+  return runPistonCode(language, code);
+}
+
+/**
+ * High-speed workspace runner:
+ * - JavaScript executes on the 0ms client-side Web Worker fast-path first,
+ *   falling back to Piston only if the sandbox worker itself fails.
+ * - Remote languages (TypeScript, Python, PHP, C++, Java, Go, Rust) use
+ *   cached runtime versions with an 8-second AbortController timeout.
+ */
+export async function executeWithPistonPrimary(
+  language: WorkspaceExecutionLanguage,
+  code: string,
+): Promise<CodeExecutionResult> {
+  if (language === "javascript") {
+    const localResult = await runIsolatedJavaScript(code);
+    if (localResult.stderr !== SANITIZED_MESSAGES.runner) {
+      return localResult;
+    }
+
+    const startedAt = performance.now();
+    try {
+      const response = await fetchWithAbortTimeout(
+        "https://emkc.org/api/v2/piston/execute",
+        {
+          method: "POST",
+          credentials: "omit",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            language: "javascript",
+            version: "18.15.0",
+            files: [{ name: "main.js", content: code }],
+          }),
+        },
+        REMOTE_TIMEOUT_MS,
+      );
+      if (response.ok) {
+        const data = (await response.json()) as {
+          run?: { stdout?: string; stderr?: string; code?: number };
+        };
+        if (data.run) {
+          return {
+            stdout: data.run.stdout ?? "",
+            stderr: data.run.stderr ?? "",
+            durationMs: Math.round(performance.now() - startedAt),
+            isError: Boolean(data.run.stderr) || (data.run.code ?? 0) !== 0,
+          };
+        }
+      }
+    } catch {
+      // Return sanitized local worker result
+    }
+    return localResult;
   }
 
   return runPistonCode(language, code);

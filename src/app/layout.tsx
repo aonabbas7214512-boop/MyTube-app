@@ -20,19 +20,20 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://mytub.me"),
   title: {
-    default: "MyTube — Watch YouTube & Code on the Same Screen (No Ads)",
+    default: "MyTube — Distraction-Free Split-Screen YouTube Coding Workspace",
     template: "%s | MyTube",
   },
   description:
-    "Distraction-free learning: Watch any YouTube tutorial and practice coding in every language simultaneously on one screen. Built-in Android code editor, progress tracking, and zero ads.",
+    "Watch YouTube programming tutorials and execute code on the exact same screen with zero ads. Instant 8-language compiler (JS, TS, Python, PHP, C++, Java, Go, Rust), built-in quick snippets, and zero-scroll mobile workflow.",
   keywords: [
-    "watch youtube and code same screen",
-    "mobile code editor android",
-    "ad-free youtube coding tutorial",
-    "practice coding online while watching video",
-    "learn web dev ai python split screen",
-    "progress tracking coding workspace",
-    "mytube app",
+    "split screen youtube code editor",
+    "watch youtube tutorial and code same screen",
+    "ad-free coding workspace",
+    "in-browser code runner python js cpp",
+    "mobile coding snippets android",
+    "zero-scroll online ide",
+    "web development tutorial workspace",
+    "mytube devtool",
   ],
   authors: [{ name: "MyTube" }],
   creator: "MyTube",
@@ -40,6 +41,13 @@ export const metadata: Metadata = {
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
   },
   verification: {
     google: "S9JLHtEsROgWQnw6E3IgyCxF3tmB_kdsp2oC2nlhNnY",
@@ -49,23 +57,23 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://mytub.me",
     siteName: "MyTube",
-    title: "MyTube — Watch YouTube & Code on the Same Screen",
+    title: "MyTube — Watch YouTube & Code on One Screen (No Ads)",
     description:
-      "Practice coding in every language directly beneath YouTube tutorials. Zero ads, Android mobile editor, and full tech progress tracking.",
+      "Run Python, JavaScript, C++, PHP, and more with instant snippets right next to your YouTube tutorial. Zero ads, zero context switching.",
     images: [
       {
         url: "/logo.png",
         width: 1200,
         height: 630,
-        alt: "MyTube Split Screen Learning & Code Editor",
+        alt: "MyTube Split Screen Coding Workspace",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "MyTube — Watch YouTube & Code on the Same Screen",
+    title: "MyTube — Watch YouTube & Code on One Screen (No Ads)",
     description:
-      "No ads, split screen coding for every language, and built-in progress tracking for developers.",
+      "Integrated split-screen workspace with 8-language execution and one-tap code snippets for learning from YouTube.",
     images: ["/logo.png"],
   },
   icons: {
@@ -80,6 +88,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
+  userScalable: false,
 };
 
 const jsonLd = {
@@ -88,8 +97,8 @@ const jsonLd = {
   name: "MyTube",
   url: "https://mytub.me",
   description:
-    "Distraction-free learning workspace to watch YouTube programming tutorials and practice coding simultaneously on one screen.",
-  applicationCategory: "EducationalApplication",
+    "Zero-scroll split-screen workspace to watch YouTube programming tutorials and execute code in 8 languages simultaneously with built-in snippets.",
+  applicationCategory: "DeveloperApplication",
   operatingSystem: "All",
   offers: {
     "@type": "Offer",
@@ -97,11 +106,12 @@ const jsonLd = {
     priceCurrency: "USD",
   },
   featureList: [
-    "Split screen YouTube video player and code editor",
-    "In-browser multi-language code execution",
-    "Mobile-first Android code editor",
-    "Zero ad interruptions",
-    "Progress tracking across tech roadmaps",
+    "Zero-scroll 50/50 split workspace for video and editor",
+    "8 language runtimes: JavaScript, TypeScript, Python, PHP, C++, Java, Go, Rust",
+    "Fast client-side Web Worker execution for JavaScript",
+    "Quick-chip code snippet toolbar and auto-closing bracket engine",
+    "Ad-free YouTube playback",
+    "Local-first code persistence per language",
   ],
 };
 
@@ -122,9 +132,9 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-[#0a0a0c] text-[#f4f4f6] selection:bg-[#00E5FF]/25 selection:text-[#00E5FF]">
+      <body className="h-full overflow-hidden flex flex-col bg-[#0a0a0c] text-[#f4f4f6] selection:bg-[#00E5FF]/25 selection:text-[#00E5FF]">
         <MyTubeProvider>
-          <div className="flex-1 flex flex-col">
+          <div className="flex-1 flex flex-col h-full overflow-hidden">
             {children}
           </div>
         </MyTubeProvider>

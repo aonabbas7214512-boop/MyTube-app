@@ -1,10 +1,5 @@
-import { AppShell } from "@/components/layout/AppShell";
-import { TechMatrixView } from "@/components/matrix/TechMatrixView";
+import { ZeroScrollWorkspace } from "@/components/workspace/ZeroScrollWorkspace";
 
 export default function HomePage() {
-  return (
-    <AppShell>
-      <TechMatrixView />
-    </AppShell>
-  );
+  return <ZeroScrollWorkspace />;
 }

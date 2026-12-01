@@ -121,7 +121,7 @@ export function AppShell({ children, hideChrome = false }: AppShellProps) {
 
   return (
     <div
-      className={`min-h-screen flex flex-col bg-[#0a0a0c] text-[#f4f4f6] ${
+      className={`h-full overflow-y-auto flex flex-col bg-[#0a0a0c] text-[#f4f4f6] ${
         hideChrome ? "" : "pb-20 md:pb-0"
       }`}
     >

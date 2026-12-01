@@ -22,10 +22,11 @@
 
 html,
 body {
+  height: 100%;
+  overflow: hidden;
   background-color: #0a0a0c;
   color: #f4f4f6;
   color-scheme: dark;
-  overflow-x: clip;
 }
 
 body {
