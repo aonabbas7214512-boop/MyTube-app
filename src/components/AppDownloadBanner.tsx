@@ -15,7 +15,7 @@ export function AppDownloadBanner() {
           </div>
           <div>
             <h4 className="text-sm font-bold text-white">Get MyTube Android App</h4>
-            <p className="text-xs text-zinc-400">Distraction-free learning & fast access</p>
+            <p className="text-xs text-zinc-400">Distraction-Free Focus Mode &amp; fast access</p>
           </div>
         </div>
         <button type="button" onClick={() => setClosed(true)} className="text-zinc-400 hover:text-white p-1">
