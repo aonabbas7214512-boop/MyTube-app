@@ -17,7 +17,7 @@ export const SANITIZED_MESSAGES = {
   database:
     "Unable to sync account details right now. Please check your connection or refresh the page.",
   runner:
-    "Code execution service is temporarily busy. Please try running again in a few moments.",
+    "Execution engines are taking longer than usual. Please retry in 5 seconds.",
   network: "Network issue detected. Please verify your internet connection.",
   fileIo: "Unable to process file. Please try again with a valid format.",
   screenshotUpload:
