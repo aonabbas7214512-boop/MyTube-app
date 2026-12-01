@@ -2,6 +2,7 @@ import {
   ADMIN_EMAIL,
   getSupabaseClient,
   getTodayDateString,
+  resolvePlanFromAmount,
 } from "@/lib/supabase/client";
 import {
   SANITIZED_MESSAGES,
@@ -207,9 +208,11 @@ export async function approvePaymentRequest(
   if (!client) return { ok: false, error: SANITIZED_MESSAGES.database };
 
   const nowIso = new Date().toISOString();
-  const expiresAt = new Date(
-    Date.now() + 30 * 24 * 60 * 60 * 1000,
-  ).toISOString();
+  const plan = resolvePlanFromAmount(req.amount);
+  const expiresAt =
+    plan.id === "lifetime"
+      ? null
+      : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
   try {
     const { error: reqErr } = await client
@@ -267,13 +270,14 @@ export async function approvePaymentRequest(
         }
       }
     } else if (req.user_email) {
+      const trimmedEmail = req.user_email.trim();
       const { error: emailErr } = await client
         .from("profiles")
         .update({
           is_pro: true,
           pro_expires_at: expiresAt,
         })
-        .eq("email", req.user_email);
+        .ilike("email", trimmedEmail);
 
       if (emailErr) {
         return {

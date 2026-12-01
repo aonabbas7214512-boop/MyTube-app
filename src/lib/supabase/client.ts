@@ -10,6 +10,48 @@ export const FREE_DAILY_RUN_LIMIT = 15;
 export const MAX_RECEIPT_FILE_BYTES = 5 * 1024 * 1024;
 export const ADMIN_EMAIL = "aonabbas7214512@gmail.com";
 
+export type ProPlanKey = "monthly" | "lifetime";
+
+export const PRO_PLANS: Record<
+  ProPlanKey,
+  { id: ProPlanKey; label: string; badge: string; amount: number; durationDays: number | null }
+> = {
+  monthly: {
+    id: "monthly",
+    label: "Pro Monthly",
+    badge: "599 PKR / Month",
+    amount: 599,
+    durationDays: 30,
+  },
+  lifetime: {
+    id: "lifetime",
+    label: "Pro Lifetime",
+    badge: "4,999 PKR One-Time",
+    amount: 4999,
+    durationDays: null,
+  },
+};
+
+export function resolvePlanFromAmount(amount?: number | null): {
+  id: ProPlanKey;
+  label: string;
+  amount: number;
+} {
+  const numericAmount = Number(amount ?? 599) || 599;
+  if (numericAmount >= 4000) {
+    return {
+      id: "lifetime",
+      label: PRO_PLANS.lifetime.label,
+      amount: numericAmount,
+    };
+  }
+  return {
+    id: "monthly",
+    label: PRO_PLANS.monthly.label,
+    amount: numericAmount,
+  };
+}
+
 const PROFILE_CACHE_PREFIX = "mytube:user_profile:v1:";
 const GUEST_QUOTA_KEY = "mytube:guest_run_quota:v1";
 const PENDING_TRID_KEY = "mytube:pro_pending_trid:v1";
@@ -196,12 +238,43 @@ export async function syncUserProfile(authUser: AuthUser): Promise<UserProfile> 
     }
 
     if (!data) {
+      let approvedFallback: { is_pro: boolean; pro_expires_at: string | null } = {
+        is_pro: false,
+        pro_expires_at: null,
+      };
+
+      const approvedReqRes = await client
+        .from("payment_requests")
+        .select("amount, reviewed_at, created_at")
+        .eq("status", "approved")
+        .or(`user_id.eq.${authUser.uid},user_email.ilike.${authUser.email.trim()}`)
+        .order("reviewed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!approvedReqRes.error && approvedReqRes.data) {
+        const plan = resolvePlanFromAmount(approvedReqRes.data.amount);
+        if (plan.id === "lifetime") {
+          approvedFallback = { is_pro: true, pro_expires_at: null };
+        } else {
+          const baseDate =
+            approvedReqRes.data.reviewed_at || approvedReqRes.data.created_at;
+          const baseMs = baseDate ? Date.parse(baseDate) : Date.now();
+          const expIso = new Date(
+            (Number.isNaN(baseMs) ? Date.now() : baseMs) + 30 * 24 * 60 * 60 * 1000,
+          ).toISOString();
+          if (Date.parse(expIso) > Date.now()) {
+            approvedFallback = { is_pro: true, pro_expires_at: expIso };
+          }
+        }
+      }
+
       const freshProfile: UserProfile = {
         id: authUser.uid,
         email: authUser.email,
-        is_pro: false,
+        is_pro: approvedFallback.is_pro,
         is_admin: authUser.email.toLowerCase() === ADMIN_EMAIL,
-        pro_expires_at: null,
+        pro_expires_at: approvedFallback.pro_expires_at,
         daily_run_count: 0,
         last_run_date: today,
       };
@@ -210,6 +283,7 @@ export async function syncUserProfile(authUser: AuthUser): Promise<UserProfile> 
           id: freshProfile.id,
           email: freshProfile.email,
           is_pro: freshProfile.is_pro,
+          pro_expires_at: freshProfile.pro_expires_at,
           daily_run_count: freshProfile.daily_run_count,
           last_run_date: freshProfile.last_run_date,
         },
@@ -226,18 +300,58 @@ export async function syncUserProfile(authUser: AuthUser): Promise<UserProfile> 
         ? data.email
         : authUser.email;
 
+    let dbIsPro = Boolean(data.is_pro);
+    let dbProExpiresAt =
+      typeof (data as { pro_expires_at?: string | null }).pro_expires_at ===
+      "string"
+        ? (data as { pro_expires_at: string }).pro_expires_at
+        : null;
+
+    // Reconcile approved payment_requests if admin approved by email or before profile sync
+    if (!dbIsPro) {
+      const approvedReqRes = await client
+        .from("payment_requests")
+        .select("amount, reviewed_at, created_at")
+        .eq("status", "approved")
+        .or(`user_id.eq.${authUser.uid},user_email.ilike.${resolvedEmail.trim()}`)
+        .order("reviewed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!approvedReqRes.error && approvedReqRes.data) {
+        const plan = resolvePlanFromAmount(approvedReqRes.data.amount);
+        if (plan.id === "lifetime") {
+          dbIsPro = true;
+          dbProExpiresAt = null;
+        } else {
+          const baseDate =
+            approvedReqRes.data.reviewed_at || approvedReqRes.data.created_at;
+          const baseMs = baseDate ? Date.parse(baseDate) : Date.now();
+          const expIso = new Date(
+            (Number.isNaN(baseMs) ? Date.now() : baseMs) + 30 * 24 * 60 * 60 * 1000,
+          ).toISOString();
+          if (Date.parse(expIso) > Date.now()) {
+            dbIsPro = true;
+            dbProExpiresAt = expIso;
+          }
+        }
+        if (dbIsPro) {
+          await client
+            .from("profiles")
+            .update({ is_pro: true, pro_expires_at: dbProExpiresAt })
+            .eq("id", authUser.uid);
+        }
+      }
+    }
+
     const baseProfile: UserProfile = {
       id: authUser.uid,
       email: resolvedEmail,
-      is_pro: Boolean(data.is_pro),
+      is_pro: dbIsPro,
       is_admin:
         Boolean((data as { is_admin?: boolean }).is_admin) ||
         resolvedEmail.toLowerCase() === ADMIN_EMAIL,
-      pro_expires_at:
-        typeof (data as { pro_expires_at?: string | null }).pro_expires_at ===
-        "string"
-          ? (data as { pro_expires_at: string }).pro_expires_at
-          : null,
+      pro_expires_at: dbProExpiresAt,
       daily_run_count: Math.max(0, Number(data.daily_run_count ?? 0) || 0),
       last_run_date: rawDate || today,
     };
@@ -365,24 +479,56 @@ export type SubmitPaymentOutcome =
   | { ok: true; record: ProVerificationRecord }
   | { ok: false; error: string };
 
+async function compressReceiptToDataUrl(file: File): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+
+  const rawDataUrl = await new Promise<string | null>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      resolve(typeof reader.result === "string" ? reader.result : null);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+
+  if (!rawDataUrl) return null;
+
+  return new Promise<string | null>((resolve) => {
+    const img = new window.Image();
+    img.onload = () => {
+      try {
+        const maxWidth = 720;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const targetWidth = Math.max(1, Math.round(img.width * scale));
+        const targetHeight = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(rawDataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+        const compressed = canvas.toDataURL("image/jpeg", 0.72);
+        resolve(compressed || rawDataUrl);
+      } catch {
+        resolve(rawDataUrl);
+      }
+    };
+    img.onerror = () => resolve(rawDataUrl);
+    img.src = rawDataUrl;
+  });
+}
+
 export async function submitProPaymentWithReceipt(params: {
   trid: string;
   file: File;
   authUser: AuthUser | null;
   emailOverride?: string;
+  plan?: ProPlanKey;
 }): Promise<SubmitPaymentOutcome> {
   const cleanedTrid = params.trid.trim();
-  const userEmail =
-    params.authUser?.email ||
-    params.emailOverride?.trim() ||
-    "";
-
-  if (!userEmail) {
-    return {
-      ok: false,
-      error: "Please enter your account email or sign in with Google first.",
-    };
-  }
+  const planMeta = PRO_PLANS[params.plan ?? "monthly"];
 
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     return {
@@ -406,10 +552,36 @@ export async function submitProPaymentWithReceipt(params: {
     };
   }
 
-  const ownerSegment = params.authUser?.uid || "guest";
+  let sessionUid: string | null = null;
+  let sessionEmail = "";
+  try {
+    const { data: sessionData } = await client.auth.getSession();
+    sessionUid = sessionData.session?.user?.id ?? null;
+    sessionEmail = sessionData.session?.user?.email?.trim() ?? "";
+  } catch {
+    sessionUid = null;
+  }
+
+  const resolvedUid = sessionUid ?? params.authUser?.uid ?? null;
+  const userEmail = (
+    sessionEmail ||
+    params.authUser?.email ||
+    params.emailOverride ||
+    ""
+  ).trim();
+
+  if (!userEmail) {
+    return {
+      ok: false,
+      error: "Please enter your account email or sign in with Google first.",
+    };
+  }
+
+  const ownerSegment = resolvedUid || "guest";
   const storagePath = `${ownerSegment}/${Date.now()}_receipt.jpg`;
 
   try {
+    let screenshotUrl = "";
     const { error: uploadError } = await client.storage
       .from("receipts")
       .upload(storagePath, params.file, {
@@ -417,36 +589,54 @@ export async function submitProPaymentWithReceipt(params: {
         upsert: false,
       });
 
-    if (uploadError) {
-      return {
-        ok: false,
-        error: getSanitizedUploadErrorMessage(uploadError),
-      };
+    if (!uploadError) {
+      const { data: urlData } = client.storage
+        .from("receipts")
+        .getPublicUrl(storagePath);
+      screenshotUrl = urlData.publicUrl;
+    } else {
+      // Fallback when Supabase `receipts` bucket is not created yet or storage RLS denies anon upload
+      const dataUrlFallback = await compressReceiptToDataUrl(params.file);
+      if (!dataUrlFallback) {
+        return {
+          ok: false,
+          error: getSanitizedUploadErrorMessage(uploadError),
+        };
+      }
+      screenshotUrl = dataUrlFallback;
     }
 
-    const { data: urlData } = client.storage
-      .from("receipts")
-      .getPublicUrl(storagePath);
+    const basePayload = {
+      user_id: resolvedUid,
+      user_email: userEmail,
+      trid: cleanedTrid,
+      screenshot_url: screenshotUrl,
+      status: "pending",
+      amount: planMeta.amount,
+    };
 
-    const screenshotUrl = urlData.publicUrl;
-
-    const { error: insertError } = await client
+    let { error: insertError } = await client
       .from("payment_requests")
-      .insert({
-        user_id: params.authUser?.uid ?? null,
-        user_email: userEmail,
-        trid: cleanedTrid,
-        screenshot_url: screenshotUrl,
-        status: "pending",
-        amount: 599,
-      });
+      .insert(basePayload);
+
+    // Retry with null user_id only if a stale local UID tripped a foreign key constraint
+    if (
+      insertError &&
+      resolvedUid &&
+      /foreign key/i.test(`${insertError.message} ${insertError.details ?? ""}`)
+    ) {
+      const retryRes = await client
+        .from("payment_requests")
+        .insert({ ...basePayload, user_id: null });
+      insertError = retryRes.error;
+    }
 
     if (insertError) {
       return {
         ok: false,
         error: getSanitizedErrorMessage(
           insertError,
-          "Unable to record payment submission right now. Please try again.",
+          "Unable to submit payment request. Please verify your connection or sign in and try again.",
         ),
       };
     }
@@ -462,9 +652,9 @@ export async function submitProPaymentWithReceipt(params: {
     if (typeof window !== "undefined") {
       try {
         window.localStorage.setItem(PENDING_TRID_KEY, JSON.stringify(record));
-        if (params.authUser?.uid) {
+        if (resolvedUid) {
           window.localStorage.setItem(
-            `${PENDING_TRID_KEY}:${params.authUser.uid}`,
+            `${PENDING_TRID_KEY}:${resolvedUid}`,
             JSON.stringify(record),
           );
         }
@@ -477,7 +667,10 @@ export async function submitProPaymentWithReceipt(params: {
   } catch (err) {
     return {
       ok: false,
-      error: getSanitizedUploadErrorMessage(err),
+      error: getSanitizedErrorMessage(
+        err,
+        "Unable to submit payment request right now. Please try again.",
+      ),
     };
   }
 }

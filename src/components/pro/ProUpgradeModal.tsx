@@ -16,7 +16,11 @@ import {
   Zap,
 } from "lucide-react";
 import { useMyTube } from "@/context/MyTubeProvider";
-import { MAX_RECEIPT_FILE_BYTES } from "@/lib/supabase/client";
+import {
+  MAX_RECEIPT_FILE_BYTES,
+  PRO_PLANS,
+  type ProPlanKey,
+} from "@/lib/supabase/client";
 import {
   SANITIZED_MESSAGES,
   getSanitizedUploadErrorMessage,
@@ -27,12 +31,14 @@ export function ProUpgradeModal() {
     user,
     proModalOpen,
     setProModalOpen,
+    setSystemNotice,
     pendingTrid,
     submitProPayment,
     isPro,
     runsRemaining,
   } = useMyTube();
 
+  const [selectedPlan, setSelectedPlan] = useState<ProPlanKey>("monthly");
   const [emailInput, setEmailInput] = useState("");
   const [tridInput, setTridInput] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -158,24 +164,32 @@ export function ProUpgradeModal() {
         trid: cleanedTrid,
         file: selectedFile,
         emailOverride: resolvedEmail,
+        plan: selectedPlan,
       });
 
       if (!outcome.ok) {
-        setFormError(getSanitizedUploadErrorMessage(outcome.error));
+        setFormError(outcome.error);
+        setSystemNotice(outcome.error);
         return;
       }
 
       setJustSubmitted(true);
+      setSystemNotice(
+        `Payment proof submitted (${PRO_PLANS[selectedPlan].label})! Waiting for admin approval.`,
+      );
       handleRemoveScreenshot();
       setTridInput("");
     } catch (err) {
-      setFormError(getSanitizedUploadErrorMessage(err));
+      const sanitized = getSanitizedUploadErrorMessage(err);
+      setFormError(sanitized);
+      setSystemNotice(sanitized);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const showPendingConfirmation = justSubmitted || Boolean(pendingTrid);
+  const activePlan = PRO_PLANS[selectedPlan];
+  const showPendingConfirmation = !isPro && (justSubmitted || Boolean(pendingTrid));
 
   return (
     <div
@@ -200,7 +214,7 @@ export function ProUpgradeModal() {
                   MyTube Pro
                 </h2>
                 <span className="rounded-full border border-[#00E5FF]/40 bg-[#00E5FF]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#00E5FF]">
-                  599 PKR / Month
+                  {activePlan.badge}
                 </span>
               </div>
               <p className="text-xs text-zinc-400">
@@ -245,10 +259,39 @@ export function ProUpgradeModal() {
           </ul>
         </div>
 
-        {/* Live Payment Account Cards */}
+        {/* Plan Selector & Live Payment Account Cards */}
         <div className="mt-4 space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            {(["monthly", "lifetime"] as const).map((planKey) => {
+              const plan = PRO_PLANS[planKey];
+              const active = selectedPlan === planKey;
+              return (
+                <button
+                  key={planKey}
+                  type="button"
+                  onClick={() => setSelectedPlan(planKey)}
+                  className={`rounded-xl border px-3 py-2 text-left transition-colors ${
+                    active
+                      ? "border-[#00E5FF]/60 bg-[#00E5FF]/10 text-white"
+                      : "border-white/[0.1] bg-white/[0.02] text-zinc-400 hover:border-white/25 hover:text-zinc-200"
+                  }`}
+                >
+                  <p className="text-xs font-semibold">{plan.label}</p>
+                  <p className="text-[11px] text-[#00E5FF]">
+                    {plan.amount.toLocaleString()} PKR
+                    {plan.durationDays ? " / 30 days" : " one-time"}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
           <p className="text-xs font-semibold text-zinc-300">
-            1. Send <span className="text-white">599 PKR</span> to either account below:
+            1. Send{" "}
+            <span className="text-white">
+              {activePlan.amount.toLocaleString()} PKR
+            </span>{" "}
+            to either account below:
           </p>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -482,13 +525,19 @@ export function ProUpgradeModal() {
           </div>
 
           {formError && (
-            <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-300">
+            <div
+              role="alert"
+              className="rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-2 text-[11px] font-medium text-red-200"
+            >
               {formError}
-            </p>
+            </div>
           )}
 
           {showPendingConfirmation && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-[#00E5FF]/30 bg-[#00E5FF]/10 p-3 text-xs text-[#cffafe]">
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-xl border border-[#00E5FF]/30 bg-[#00E5FF]/10 p-3 text-xs text-[#cffafe]"
+            >
               <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#00E5FF]" />
               <div>
                 <p className="font-medium text-white">

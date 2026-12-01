@@ -60,6 +60,7 @@ import {
   mapSupabaseUserToAuthUser,
   submitProPaymentWithReceipt,
   syncUserProfile,
+  type ProPlanKey,
   type SubmitPaymentOutcome,
 } from "@/lib/supabase/client";
 import {
@@ -122,6 +123,7 @@ interface MyTubeContextValue {
     trid: string;
     file: File;
     emailOverride?: string;
+    plan?: ProPlanKey;
   }) => Promise<SubmitPaymentOutcome>;
   isAuthLoading: boolean;
   authError: string | null;
@@ -432,6 +434,71 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
       if (unsubNetwork) unsubNetwork();
     };
   }, []);
+
+  // Realtime + focus subscription so admin Pro approvals unlock immediately
+  useEffect(() => {
+    if (!user?.uid) return;
+    const supabase = getSupabaseClient();
+    const uid = user.uid;
+    let active = true;
+
+    const handleSync = () => {
+      const latestUser = userRef.current;
+      if (!latestUser) return;
+      void syncUserProfile(latestUser).then((profile) => {
+        if (!active) return;
+        userProfileRef.current = profile;
+        setUserProfile(profile);
+        if (profile.is_pro && !isProExpired(profile)) {
+          setPendingTrid(null);
+        }
+      });
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        handleSync();
+      }
+    };
+
+    window.addEventListener("focus", handleSync);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    let channel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
+    if (supabase) {
+      channel = supabase
+        .channel(`user-pro-sync:${uid}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "profiles",
+            filter: `id=eq.${uid}`,
+          },
+          handleSync,
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "payment_requests",
+          },
+          handleSync,
+        )
+        .subscribe();
+    }
+
+    return () => {
+      active = false;
+      window.removeEventListener("focus", handleSync);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if (supabase && channel) {
+        void supabase.removeChannel(channel);
+      }
+    };
+  }, [user?.uid]);
 
   const updatePreferences = useCallback((patch: Partial<UserPreferences>) => {
     setPreferences((prev) => {
@@ -911,7 +978,12 @@ export function MyTubeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const submitProPayment = useCallback(
-    async (params: { trid: string; file: File; emailOverride?: string }) => {
+    async (params: {
+      trid: string;
+      file: File;
+      emailOverride?: string;
+      plan?: ProPlanKey;
+    }) => {
       const outcome = await submitProPaymentWithReceipt({
         ...params,
         authUser: userRef.current,

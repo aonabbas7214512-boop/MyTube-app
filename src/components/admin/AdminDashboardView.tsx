@@ -45,7 +45,11 @@ import {
   revokeUserPro,
   saveDirectAdminSession,
 } from "@/lib/supabase/admin";
-import { isProExpired } from "@/lib/supabase/client";
+import {
+  getSupabaseClient,
+  isProExpired,
+  resolvePlanFromAmount,
+} from "@/lib/supabase/client";
 import {
   COURSE_CATEGORY_OPTIONS,
   adminAddPlaylist,
@@ -278,8 +282,43 @@ export function AdminDashboardView() {
       }
     }
     void runLoad();
+
+    const refreshOnFocus = () => {
+      if (document.visibilityState === "visible") {
+        void runLoad();
+      }
+    };
+    window.addEventListener("focus", refreshOnFocus);
+    document.addEventListener("visibilitychange", refreshOnFocus);
+
+    const supabase = getSupabaseClient();
+    const channel = supabase
+      ? supabase
+          .channel("admin-payment-requests-live")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "payment_requests" },
+            () => {
+              void runLoad();
+            },
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "profiles" },
+            () => {
+              void runLoad();
+            },
+          )
+          .subscribe()
+      : null;
+
     return () => {
       active = false;
+      window.removeEventListener("focus", refreshOnFocus);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
+      if (supabase && channel) {
+        void supabase.removeChannel(channel);
+      }
     };
   }, [hydrated, directAdminReady, hasAdminAccess]);
 
@@ -328,7 +367,10 @@ export function AdminDashboardView() {
         );
         return;
       }
-      setActionMsg(`Approved 1 Month Pro for ${req.user_email} (TRID: ${req.trid}).`);
+      const plan = resolvePlanFromAmount(req.amount);
+      setActionMsg(
+        `Approved & Activated ${plan.label} for ${req.user_email} (TRID: ${req.trid}).`,
+      );
       await Promise.all([loadData(), refreshUserProfile()]);
     } catch (err) {
       setDataError(
@@ -807,6 +849,21 @@ export function AdminDashboardView() {
       </div>
 
       {/* Notices & Errors */}
+      {directAdminActive && !isAdmin && !loadingData && paymentRequests.length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#00E5FF]/30 bg-[#00E5FF]/10 px-4 py-2.5 text-xs text-[#cffafe]">
+          <span>
+            Signed in with local admin password. If Supabase RLS restricts rows to Google-authenticated admins, connect your Admin Google account.
+          </span>
+          <button
+            type="button"
+            onClick={() => void signInWithGoogle()}
+            className="rounded-lg border border-[#00E5FF]/40 bg-[#00E5FF]/15 px-3 py-1 font-semibold text-[#00E5FF] hover:bg-[#00E5FF]/25"
+          >
+            Connect Admin Google
+          </button>
+        </div>
+      )}
+
       {dataError && (
         <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
@@ -923,6 +980,7 @@ export function AdminDashboardView() {
               <thead>
                 <tr className="border-b border-white/[0.08] bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                   <th className="px-4 py-3">User Email</th>
+                  <th className="px-4 py-3">Plan</th>
                   <th className="px-4 py-3">TRID</th>
                   <th className="px-4 py-3">Screenshot</th>
                   <th className="px-4 py-3">Submitted</th>
@@ -933,7 +991,7 @@ export function AdminDashboardView() {
               <tbody className="divide-y divide-white/[0.06]">
                 {filteredRequests.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center text-zinc-500">
+                    <td colSpan={7} className="px-4 py-10 text-center text-zinc-500">
                       {loadingData
                         ? "Loading payment requests..."
                         : "No payment verification requests found."}
@@ -943,12 +1001,19 @@ export function AdminDashboardView() {
                   filteredRequests.map((req) => {
                     const isBusy = busyId === req.id;
                     const isRejecting = rejectTargetId === req.id;
+                    const plan = resolvePlanFromAmount(req.amount);
                     return (
                       <tr key={req.id} className="hover:bg-white/[0.02]">
                         <td className="px-4 py-3">
                           <p className="font-medium text-white">{req.user_email}</p>
                           <p className="font-mono text-[10px] text-zinc-500">
                             {req.user_id ? `UID: ${req.user_id.slice(0, 8)}…` : "Guest submission"}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-zinc-100">{plan.label}</p>
+                          <p className="text-[11px] text-zinc-400">
+                            {plan.amount.toLocaleString()} PKR
                           </p>
                         </td>
                         <td className="px-4 py-3">
@@ -1017,7 +1082,7 @@ export function AdminDashboardView() {
                                   ) : (
                                     <CheckCircle2 className="h-3 w-3" />
                                   )}
-                                  <span>Approve (1 Month Pro)</span>
+                                  <span>Approve &amp; Activate Plan</span>
                                 </button>
                               )}
                               {req.status !== "rejected" && (
