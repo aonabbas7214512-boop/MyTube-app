@@ -27,8 +27,10 @@ export function AppDownloadBanner() {
           Not Now
         </button>
         <a
-          href="/MyTube.apk"
+          href="https://github.com/aonabbas7214512-boop/MyTube/releases/latest/download/MyTube.apk"
           download="MyTube.apk"
+          target="_blank"
+          rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 bg-[#00E5FF] text-black font-semibold text-xs px-3.5 py-1.5 rounded-lg hover:bg-[#00E5FF]/90 transition-all cursor-pointer"
         >
           <Download className="h-3.5 w-3.5" />
