@@ -1,19 +1,26 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
+  AlertCircle,
   Check,
+  ChevronDown,
   Code2,
   Copy,
   Crown,
   GripHorizontal,
   Link2,
   Loader2,
+  LogOut,
   Play,
   RotateCcw,
+  Settings,
   Terminal,
   Trash2,
+  Video,
+  X,
 } from "lucide-react";
 import { ProUpgradeModal } from "@/components/pro/ProUpgradeModal";
 import { useMyTube } from "@/context/MyTubeProvider";
@@ -54,7 +61,29 @@ const LANG_ORDER: WorkspaceLang[] = [
 ];
 const CODE_KEY_PREFIX = "mytube:ws_code:v1:";
 const META_STORAGE_KEY = "mytube:ws_meta:v1";
-const DEFAULT_VIDEO_ID = "SqcY0GlETPk";
+
+function GoogleMark() {
+  return (
+    <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.88-3.02c-1.07.72-2.45 1.15-4.05 1.15-3.11 0-5.75-2.1-6.69-4.92H1.3v3.1A12 12 0 0 0 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.31 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4.01-3.1z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.43-3.43C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.3 6.6l4.01 3.1C6.25 6.87 8.89 4.77 12 4.77z"
+      />
+    </svg>
+  );
+}
 
 interface ParsedYouTubeTarget {
   type: "video" | "playlist";
@@ -130,11 +159,25 @@ interface PersistedMetaState {
   mediaId: string;
   startSeconds: number;
   urlInput: string;
+  userLoaded?: boolean;
 }
 
 export function ZeroScrollWorkspace() {
-  const { hydrated: providerHydrated, isPro, setProModalOpen, consumeCodeRun } =
-    useMyTube();
+  const {
+    hydrated: providerHydrated,
+    user,
+    isPro,
+    isAdmin,
+    runsRemaining,
+    dailyRunsLimit,
+    isAuthLoading,
+    authError,
+    clearAuthError,
+    signInWithGoogle,
+    signOutUser,
+    setProModalOpen,
+    consumeCodeRun,
+  } = useMyTube();
 
   const [mounted, setMounted] = useState(false);
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
@@ -143,12 +186,14 @@ export function ZeroScrollWorkspace() {
     useState<Record<WorkspaceLang, string>>(getInitialCodeMap);
 
   const [mediaType, setMediaType] = useState<"video" | "playlist">("video");
-  const [mediaId, setMediaId] = useState<string>(DEFAULT_VIDEO_ID);
+  const [mediaId, setMediaId] = useState<string>("");
   const [startSeconds, setStartSeconds] = useState<number>(0);
-  const [urlInput, setUrlInput] = useState<string>(
-    `https://www.youtube.com/watch?v=${DEFAULT_VIDEO_ID}`,
-  );
+  const [urlInput, setUrlInput] = useState<string>("");
+  const [userLoadedMedia, setUserLoadedMedia] = useState(false);
   const [urlFeedback, setUrlFeedback] = useState<string | null>(null);
+
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
 
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<CodeExecutionResult | null>(null);
@@ -156,8 +201,33 @@ export function ZeroScrollWorkspace() {
   const [terminalPct, setTerminalPct] = useState<number>(36);
   const [draggingTerminal, setDraggingTerminal] = useState(false);
 
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const rightPaneRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Close Google account dropdown on outside click or Escape
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(e.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   // Track visualViewport height so opening mobile keyboard keeps 100vh lock intact
   useEffect(() => {
@@ -189,17 +259,26 @@ export function ZeroScrollWorkspace() {
           if (parsed.language && parsed.language in WORKSPACE_LANGS) {
             setLanguage(parsed.language);
           }
-          if (parsed.mediaType === "video" || parsed.mediaType === "playlist") {
-            setMediaType(parsed.mediaType);
-          }
-          if (typeof parsed.mediaId === "string" && parsed.mediaId.trim()) {
-            setMediaId(parsed.mediaId.trim());
-          }
-          if (typeof parsed.startSeconds === "number" && parsed.startSeconds >= 0) {
-            setStartSeconds(parsed.startSeconds);
-          }
-          if (typeof parsed.urlInput === "string") {
-            setUrlInput(parsed.urlInput);
+          const savedId =
+            typeof parsed.mediaId === "string" ? parsed.mediaId.trim() : "";
+          const hasExplicitVideo =
+            savedId.length > 0 &&
+            (parsed.userLoaded === true || savedId !== "SqcY0GlETPk");
+          if (hasExplicitVideo) {
+            if (parsed.mediaType === "video" || parsed.mediaType === "playlist") {
+              setMediaType(parsed.mediaType);
+            }
+            setMediaId(savedId);
+            setUserLoadedMedia(true);
+            if (
+              typeof parsed.startSeconds === "number" &&
+              parsed.startSeconds >= 0
+            ) {
+              setStartSeconds(parsed.startSeconds);
+            }
+            if (typeof parsed.urlInput === "string") {
+              setUrlInput(parsed.urlInput);
+            }
           }
         }
 
@@ -233,12 +312,21 @@ export function ZeroScrollWorkspace() {
         mediaId,
         startSeconds,
         urlInput,
+        userLoaded: userLoadedMedia,
       };
       window.localStorage.setItem(META_STORAGE_KEY, JSON.stringify(meta));
     } catch {
       // Ignore quota errors
     }
-  }, [mounted, language, mediaType, mediaId, startSeconds, urlInput]);
+  }, [
+    mounted,
+    language,
+    mediaType,
+    mediaId,
+    startSeconds,
+    urlInput,
+    userLoadedMedia,
+  ]);
 
   // Save active language snippet to its dedicated localStorage key
   useEffect(() => {
@@ -279,10 +367,12 @@ export function ZeroScrollWorkspace() {
   const currentCode = codeByLang[language];
 
   const embedSrc = useMemo(() => {
+    const trimmedId = mediaId.trim();
+    if (!trimmedId) return null;
     const base =
       mediaType === "playlist"
-        ? `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(mediaId)}`
-        : `https://www.youtube-nocookie.com/embed/${encodeURIComponent(mediaId)}`;
+        ? `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(trimmedId)}`
+        : `https://www.youtube-nocookie.com/embed/${encodeURIComponent(trimmedId)}`;
     const sep = base.includes("?") ? "&" : "?";
     const startParam =
       mediaType === "video" && startSeconds > 0 ? `&start=${startSeconds}` : "";
@@ -301,6 +391,16 @@ export function ZeroScrollWorkspace() {
     setMediaType(parsed.type);
     setMediaId(parsed.id);
     setStartSeconds(parsed.startSeconds);
+    setUserLoadedMedia(true);
+  };
+
+  const handleClearVideo = () => {
+    setMediaType("video");
+    setMediaId("");
+    setStartSeconds(0);
+    setUrlInput("");
+    setUrlFeedback(null);
+    setUserLoadedMedia(false);
   };
 
   const handleRunCode = async () => {
@@ -493,13 +593,13 @@ export function ZeroScrollWorkspace() {
       className="flex h-screen h-[100dvh] w-full flex-col overflow-hidden bg-[#0a0a0c] text-[#f4f4f6]"
     >
       {/* Fixed 48px Header Action Bar with >= 36px (h-9) Mobile Touch Targets */}
-      <header className="flex h-12 shrink-0 items-center justify-between gap-1 border-b border-zinc-800 bg-[#0a0a0c]/95 px-1.5 sm:gap-2.5 sm:px-4">
+      <header className="relative z-30 flex h-12 shrink-0 items-center justify-between gap-1 border-b border-zinc-800 bg-[#0a0a0c]/95 px-1.5 sm:gap-2 sm:px-3 md:px-4">
         {/* Brand Logo */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#00E5FF]/40 bg-[#00E5FF]/10 text-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.18)] sm:h-8 sm:w-8">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#00E5FF]/40 bg-[#00E5FF]/10 text-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.18)] sm:h-8 sm:w-8">
             <Play className="h-3.5 w-3.5 fill-current" />
           </div>
-          <span className="hidden text-xs font-bold tracking-tight text-white sm:inline sm:text-sm">
+          <span className="hidden text-xs font-bold tracking-tight text-white md:inline md:text-sm">
             My<span className="text-[#00E5FF]">Tube</span>
           </span>
         </div>
@@ -507,7 +607,7 @@ export function ZeroScrollWorkspace() {
         {/* YouTube URL Input */}
         <form
           onSubmit={handleLoadUrl}
-          className="flex min-w-0 flex-1 items-center gap-1 sm:max-w-md sm:gap-1.5"
+          className="flex min-w-0 flex-1 items-center gap-1 sm:max-w-sm lg:max-w-md sm:gap-1.5"
         >
           <div className="relative min-w-0 flex-1">
             <Link2 className="pointer-events-none absolute left-2 top-1/2 hidden h-3.5 w-3.5 -translate-y-1/2 text-zinc-500 sm:block" />
@@ -520,24 +620,40 @@ export function ZeroScrollWorkspace() {
               }}
               placeholder="YouTube URL..."
               aria-label="YouTube URL"
-              className="h-9 w-full min-w-0 rounded-lg border border-zinc-800 bg-[#111116] px-2 text-[11px] text-white placeholder:text-zinc-500 focus:border-[#00E5FF] focus:outline-none sm:pl-7 sm:text-xs"
+              data-testid="header-url-input"
+              className={`h-9 w-full min-w-0 rounded-lg border border-zinc-800 bg-[#111116] px-2 text-[11px] text-white placeholder:text-zinc-500 focus:border-[#00E5FF] focus:outline-none sm:pl-7 sm:text-xs ${
+                urlInput || mediaId ? "pr-6" : ""
+              }`}
             />
+            {(urlInput || mediaId) && (
+              <button
+                type="button"
+                onClick={handleClearVideo}
+                title="Clear video"
+                aria-label="Clear video"
+                data-testid="clear-video-btn"
+                className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
           </div>
           <button
             type="submit"
-            className="h-9 shrink-0 rounded-lg border border-zinc-700 bg-[#16161d] px-2 text-[11px] font-medium text-zinc-200 transition-colors hover:border-[#00E5FF]/50 hover:text-[#00E5FF] sm:px-3 sm:text-xs"
+            data-testid="header-load-btn"
+            className="h-9 shrink-0 rounded-lg border border-zinc-700 bg-[#16161d] px-1.5 text-[11px] font-medium text-zinc-200 transition-colors hover:border-[#00E5FF]/50 hover:text-[#00E5FF] sm:px-2.5 sm:text-xs"
           >
             Load
           </button>
         </form>
 
-        {/* Language, Run & Pro CTA (>= 36px touch height) */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        {/* Language, Run, Google Auth & Pro CTA (>= 36px touch height) */}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <select
             aria-label="Programming language"
             value={language}
             onChange={(e) => setLanguage(e.target.value as WorkspaceLang)}
-            className="h-9 max-w-[78px] rounded-lg border border-zinc-800 bg-[#111116] px-1.5 text-[11px] font-medium text-zinc-100 focus:border-[#00E5FF] focus:outline-none sm:max-w-none sm:px-2.5 sm:text-xs"
+            className="h-9 max-w-[66px] rounded-lg border border-zinc-800 bg-[#111116] px-1 text-[11px] font-medium text-zinc-100 focus:border-[#00E5FF] focus:outline-none sm:max-w-none sm:px-2.5 sm:text-xs"
           >
             {LANG_ORDER.map((langKey) => (
               <option key={langKey} value={langKey}>
@@ -551,20 +667,166 @@ export function ZeroScrollWorkspace() {
             disabled={running}
             onClick={() => void handleRunCode()}
             aria-label="Run code"
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-[#00E5FF] px-2.5 text-[11px] font-semibold text-[#0a0a0c] shadow-[0_0_16px_rgba(0,229,255,0.22)] transition-opacity hover:opacity-90 disabled:opacity-75 sm:gap-1.5 sm:px-3.5 sm:text-xs"
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-[#00E5FF] px-2 text-[11px] font-semibold text-[#0a0a0c] shadow-[0_0_16px_rgba(0,229,255,0.22)] transition-opacity hover:opacity-90 disabled:opacity-75 sm:gap-1.5 sm:px-3 sm:text-xs"
           >
             {running ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Play className="h-3.5 w-3.5 fill-current" />
             )}
-            <span>{running ? "⚡ Compiling..." : "Run"}</span>
+            <span className="sm:hidden">{running ? "..." : "Run"}</span>
+            <span className="hidden sm:inline">
+              {running ? "⚡ Compiling..." : "Run"}
+            </span>
           </button>
+
+          {/* Google Auth Control */}
+          {providerHydrated && user ? (
+            <div ref={accountMenuRef} className="relative">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+                aria-label="Account menu"
+                data-testid="google-account-button"
+                onClick={() => setAccountMenuOpen((prev) => !prev)}
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-zinc-700 bg-[#14141c] px-1.5 text-[11px] font-medium text-zinc-200 transition-colors hover:border-[#00E5FF]/50 hover:text-white md:px-2 sm:text-xs"
+              >
+                {user.avatar && failedAvatarUrl !== user.avatar ? (
+                  <Image
+                    src={user.avatar}
+                    alt={user.name}
+                    width={22}
+                    height={22}
+                    onError={() => setFailedAvatarUrl(user.avatar ?? null)}
+                    className="h-5.5 w-5.5 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-5.5 w-5.5 items-center justify-center rounded-full bg-[#6366F1]/30 text-[11px] font-semibold text-[#c7d2fe]">
+                    {user.name.charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <span className="hidden max-w-[90px] truncate lg:inline">
+                  {user.name.split(" ")[0]}
+                </span>
+                <span
+                  className={`hidden rounded-full px-1.5 py-0.5 text-[10px] font-semibold md:inline-block ${
+                    isPro
+                      ? "border border-[#00E5FF]/40 bg-[#00E5FF]/15 text-[#00E5FF]"
+                      : "border border-white/[0.1] bg-white/[0.06] text-zinc-300"
+                  }`}
+                >
+                  {isPro ? "Pro" : "Free"}
+                </span>
+                <ChevronDown className="h-3 w-3 text-zinc-400" />
+              </button>
+
+              {accountMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account menu"
+                  data-testid="account-menu"
+                  className="absolute right-0 top-full z-50 mt-1.5 w-64 rounded-xl border border-zinc-800 bg-[#101016]/95 p-3 shadow-[0_18px_48px_rgba(0,0,0,0.85)] backdrop-blur-md"
+                >
+                  <div className="border-b border-white/[0.08] pb-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-xs font-semibold text-white">
+                        {user.name}
+                      </p>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          isPro
+                            ? "border border-[#00E5FF]/40 bg-[#00E5FF]/15 text-[#00E5FF]"
+                            : "border border-white/[0.1] bg-white/[0.06] text-zinc-300"
+                        }`}
+                      >
+                        {isPro ? "Pro" : "Free"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-zinc-400">
+                      {user.email}
+                    </p>
+                    {!isPro && (
+                      <p className="mt-1.5 text-[11px] text-zinc-400">
+                        Code runs today:{" "}
+                        <span className="font-medium text-zinc-200">
+                          {runsRemaining}/{dailyRunsLimit} left
+                        </span>
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-2 space-y-1">
+                    {!isPro && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          setProModalOpen(true);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#00E5FF]/30 bg-[#00E5FF]/10 px-2.5 py-2 text-left text-xs font-semibold text-[#00E5FF] transition-colors hover:bg-[#00E5FF]/20"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Crown className="h-3.5 w-3.5" />
+                          <span>Upgrade to Pro</span>
+                        </span>
+                        <span className="text-[10px] text-zinc-200">599 PKR</span>
+                      </button>
+                    )}
+
+                    {isAdmin && (
+                      <Link
+                        href="/admin"
+                        role="menuitem"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-[#00E5FF]"
+                      >
+                        <Settings className="h-3.5 w-3.5 text-[#00E5FF]" />
+                        <span>Admin</span>
+                      </Link>
+                    )}
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={isAuthLoading}
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        void signOutUser();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+                    >
+                      <LogOut className="h-3.5 w-3.5 text-zinc-400" />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={isAuthLoading}
+              onClick={() => void signInWithGoogle()}
+              title="Sign in with Google to sync Pro status"
+              aria-label="Sign in with Google"
+              data-testid="google-signin-button"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-zinc-700 bg-[#14141c] text-[11px] font-medium text-zinc-200 transition-colors hover:border-[#00E5FF]/50 hover:text-white disabled:opacity-50 md:w-auto md:px-2.5 md:text-xs"
+            >
+              {isAuthLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00E5FF]" />
+              ) : (
+                <GoogleMark />
+              )}
+              <span className="hidden md:inline">Sign in with Google</span>
+            </button>
+          )}
 
           <button
             type="button"
             onClick={() => setProModalOpen(true)}
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-gradient-to-r from-[#00E5FF] to-[#6366F1] px-2 text-[11px] font-semibold text-[#0a0a0c] transition-opacity hover:opacity-90 sm:px-3 sm:text-xs"
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-gradient-to-r from-[#00E5FF] to-[#6366F1] px-2 text-[11px] font-semibold text-[#0a0a0c] transition-opacity hover:opacity-90 sm:px-2.5 sm:text-xs"
           >
             <Crown className="h-3.5 w-3.5" />
             {providerHydrated && isPro ? (
@@ -585,18 +847,78 @@ export function ZeroScrollWorkspace() {
         </div>
       )}
 
+      {providerHydrated && authError && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-red-500/30 bg-red-500/10 px-3 py-1 text-[11px] text-red-200">
+          <div className="flex items-center gap-1.5">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-red-300" />
+            <span>{authError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={clearAuthError}
+            aria-label="Dismiss auth error"
+            className="rounded p-0.5 text-red-300 hover:bg-red-500/20 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Strict 50/50 Split Workspace (Vertical on <md, Horizontal on md+) */}
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
-        {/* Left / Top Pane: 50% Full-Bleed Ad-Free YouTube Embed */}
-        <section className="relative h-1/2 w-full shrink-0 overflow-hidden border-b border-zinc-800 bg-black md:h-full md:w-1/2 md:border-b-0 md:border-r">
-          <iframe
-            key={`${mediaType}:${mediaId}:${startSeconds}`}
-            src={embedSrc}
-            title="MyTube Ad-Free Tutorial Player"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-            className="h-full w-full border-0"
-          />
+        {/* Left / Top Pane: 50% Video Placeholder or Full-Bleed Ad-Free YouTube Embed */}
+        <section className="relative h-1/2 w-full shrink-0 overflow-hidden border-b border-zinc-800 bg-[#0a0a0c] md:h-full md:w-1/2 md:border-b-0 md:border-r">
+          {embedSrc ? (
+            <iframe
+              key={`${mediaType}:${mediaId}:${startSeconds}`}
+              src={embedSrc}
+              title="MyTube Ad-Free Tutorial Player"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              className="h-full w-full border-0 bg-black"
+            />
+          ) : (
+            <div
+              data-testid="video-placeholder"
+              className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(circle_at_top,rgba(0,229,255,0.12),transparent_62%)] p-3.5 sm:p-6"
+            >
+              <div className="flex w-full max-w-md flex-col items-center rounded-2xl border border-zinc-800/90 bg-[#101016]/90 p-4 text-center shadow-[0_0_40px_rgba(0,229,255,0.06)] backdrop-blur sm:p-6">
+                <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl border border-[#00E5FF]/40 bg-[#00E5FF]/10 text-[#00E5FF] shadow-[0_0_20px_rgba(0,229,255,0.2)] sm:mb-3 sm:h-12 sm:w-12">
+                  <Video className="h-5 w-5 sm:h-6 sm:w-6" />
+                </div>
+                <h2 className="text-sm font-semibold tracking-tight text-white sm:text-base">
+                  Paste a YouTube Video or Playlist URL to start
+                </h2>
+                <p className="mt-1 text-[11px] text-zinc-400 sm:text-xs">
+                  Watch distraction-free tutorials alongside the code lab.
+                </p>
+                <form
+                  onSubmit={handleLoadUrl}
+                  className="mt-3.5 flex w-full items-center gap-2 sm:mt-4"
+                >
+                  <input
+                    type="text"
+                    value={urlInput}
+                    onChange={(e) => {
+                      setUrlInput(e.target.value);
+                      if (urlFeedback) setUrlFeedback(null);
+                    }}
+                    placeholder="https://www.youtube.com/watch?v=... or playlist"
+                    aria-label="Paste YouTube Video or Playlist URL"
+                    data-testid="placeholder-url-input"
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-zinc-800 bg-[#0a0a0c] px-3 text-xs text-white placeholder:text-zinc-500 focus:border-[#00E5FF] focus:outline-none sm:h-10"
+                  />
+                  <button
+                    type="submit"
+                    data-testid="placeholder-load-btn"
+                    className="h-9 shrink-0 rounded-lg bg-[#00E5FF] px-3 text-xs font-semibold text-[#0a0a0c] shadow-[0_0_16px_rgba(0,229,255,0.22)] transition-opacity hover:opacity-90 sm:h-10 sm:px-4"
+                  >
+                    Load Video
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Right / Bottom Pane: 50% Code Editor + Resizable Bottom Terminal */}
