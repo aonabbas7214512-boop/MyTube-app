@@ -866,13 +866,13 @@ export function ZeroScrollWorkspace() {
 
       {/* Strict 50/50 Split Workspace (Vertical on <md, Horizontal on md+) */}
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
-        {/* Left / Top Pane: 50% Video Placeholder or Full-Bleed Ad-Free YouTube Embed */}
+        {/* Left / Top Pane: 50% Video Placeholder or Full-Bleed Distraction-Free YouTube Embed */}
         <section className="relative h-1/2 w-full shrink-0 overflow-hidden border-b border-zinc-800 bg-[#0a0a0c] md:h-full md:w-1/2 md:border-b-0 md:border-r">
           {embedSrc ? (
             <iframe
               key={`${mediaType}:${mediaId}:${startSeconds}`}
               src={embedSrc}
-              title="MyTube Ad-Free Tutorial Player"
+              title="MyTube Focus-Mode Tutorial Player"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
               className="h-full w-full border-0 bg-black"

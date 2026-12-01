@@ -344,7 +344,7 @@ export function TechMatrixView() {
           <div className="max-w-2xl space-y-2">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#00E5FF]/30 bg-[#00E5FF]/10 px-3 py-1 text-xs font-medium text-[#00E5FF]">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>No Ads · No Shorts · No Distractions</span>
+              <span>Focus Mode · No Shorts · Zero Distractions</span>
             </div>
             <h1 className="text-xl font-bold tracking-tight text-white sm:text-3xl">
               Learn Without Distractions

@@ -20,15 +20,17 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://mytub.me"),
   title: {
-    default: "MyTube — Distraction-Free Split-Screen YouTube Coding Workspace",
+    default: "MyTube — Split-Screen Coding Workspace & Tutorial Player",
     template: "%s | MyTube",
   },
   description:
-    "Watch YouTube programming tutorials and execute code on the exact same screen with zero ads. Instant 8-language compiler (JS, TS, Python, PHP, C++, Java, Go, Rust), built-in quick snippets, and zero-scroll mobile workflow.",
+    "Watch YouTube programming tutorials and execute code in an integrated focus-mode workspace. Instant 8-language compiler, built-in snippets, and zero-scroll developer UI.",
   keywords: [
     "split screen youtube code editor",
     "watch youtube tutorial and code same screen",
-    "ad-free coding workspace",
+    "focus mode coding workspace",
+    "clean split screen IDE",
+    "youtube tutorial split view",
     "in-browser code runner python js cpp",
     "mobile coding snippets android",
     "zero-scroll online ide",
@@ -57,9 +59,9 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://mytub.me",
     siteName: "MyTube",
-    title: "MyTube — Watch YouTube & Code on One Screen (No Ads)",
+    title: "MyTube — Split-Screen Coding Workspace & Tutorial Player",
     description:
-      "Run Python, JavaScript, C++, PHP, and more with instant snippets right next to your YouTube tutorial. Zero ads, zero context switching.",
+      "Run Python, JavaScript, C++, PHP, and more with instant snippets alongside your tutorial in a distraction-free, zero-scroll interface.",
     images: [
       {
         url: "/logo.png",
@@ -71,9 +73,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "MyTube — Watch YouTube & Code on One Screen (No Ads)",
+    title: "MyTube — Split-Screen Coding Workspace & Tutorial Player",
     description:
-      "Integrated split-screen workspace with 8-language execution and one-tap code snippets for learning from YouTube.",
+      "Run Python, JavaScript, C++, PHP, and more with instant snippets alongside your tutorial in a distraction-free, zero-scroll interface.",
     images: ["/logo.png"],
   },
   icons: {
@@ -110,7 +112,7 @@ const jsonLd = {
     "8 language runtimes: JavaScript, TypeScript, Python, PHP, C++, Java, Go, Rust",
     "Fast client-side Web Worker execution for JavaScript",
     "Quick-chip code snippet toolbar and auto-closing bracket engine",
-    "Ad-free YouTube playback",
+    "Distraction-free integrated learning layout",
     "Local-first code persistence per language",
   ],
 };

@@ -139,7 +139,7 @@ export function AppShell({ children, hideChrome = false }: AppShellProps) {
                       MyTube
                     </span>
                     <span className="hidden rounded-full border border-[#6366F1]/35 bg-[#6366F1]/15 px-2 py-0.5 text-[11px] font-medium text-[#c7d2fe] sm:inline-block">
-                      Ad-Free
+                      Focus Mode
                     </span>
                   </div>
                   <p className="hidden text-[11px] text-zinc-400 sm:block">

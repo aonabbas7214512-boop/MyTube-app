@@ -1,7 +1,7 @@
 {
   "name": "MyTube",
   "short_name": "MyTube",
-  "description": "Focused, ad-free video learning platform with synced notes, offline downloads, and a live code lab.",
+  "description": "Focused, distraction-free video learning platform with synced notes, offline downloads, and a live code lab.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0a0c",

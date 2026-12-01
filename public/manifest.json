@@ -1,7 +1,7 @@
 {
   "name": "MyTube — Split-Screen Coding Workspace",
   "short_name": "MyTube",
-  "description": "Watch tutorials on top, write and test code on bottom with zero ads.",
+  "description": "Watch tutorials on top, write and test code on bottom in a distraction-free workspace.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0a0c",
