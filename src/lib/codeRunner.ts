@@ -1,4 +1,8 @@
 import type { TrackId } from "@/types/mytube";
+import {
+  executeRemoteWithRace,
+  type EngineRemoteLanguage,
+} from "@/lib/executionEngine";
 import { stripTypeScriptTypes } from "@/lib/tsStripper";
 import { SANITIZED_MESSAGES } from "@/lib/utils/formatError";
 
@@ -19,6 +23,7 @@ export type RemoteCodeLanguage =
   | "rust";
 
 export type WorkspaceExecutionLanguage =
+  | "web"
   | "javascript"
   | "typescript"
   | RemoteCodeLanguage;
@@ -202,7 +207,7 @@ export function getDefaultLanguageForTrack(trackId?: TrackId): CodeLanguage {
   return "web";
 }
 
-function runIsolatedJavaScript(code: string, timeoutMs = 4000): Promise<CodeExecutionResult> {
+function runIsolatedJavaScript(code: string, timeoutMs = 5000): Promise<CodeExecutionResult> {
   const startedAt = performance.now();
 
   if (typeof window === "undefined" || typeof Worker === "undefined") {
@@ -302,7 +307,7 @@ function runIsolatedJavaScript(code: string, timeoutMs = 4000): Promise<CodeExec
 
 async function runIsolatedTypeScript(
   code: string,
-  timeoutMs = 4000,
+  timeoutMs = 5000,
 ): Promise<CodeExecutionResult> {
   const startedAt = performance.now();
 
@@ -326,305 +331,62 @@ async function runIsolatedTypeScript(
   }
 }
 
-const REMOTE_UNAVAILABLE_MESSAGE =
-  "Execution engines are taking longer than usual. Please retry in 5 seconds.";
+let apiExecuteAvailable: boolean | null = null;
 
-type RemoteMirror =
-  | { kind: "piston"; url: string }
-  | { kind: "wandbox"; url: string }
-  | { kind: "judge0"; url: string };
-
-const REMOTE_EXECUTION_MIRRORS: RemoteMirror[] = [
-  { kind: "piston", url: "https://emkc.org/api/v2/piston/execute" },
-  { kind: "piston", url: "https://piston.engineer/api/v2/execute" },
-  { kind: "wandbox", url: "https://wandbox.org/api/compile.json" },
-  {
-    kind: "judge0",
-    url: "https://ce.judge0.com/submissions?base64_encoded=false&wait=true",
-  },
-];
-
-// Cache last healthy mirror briefly so repeated runs avoid retrying degraded mirrors
-let cachedHealthyMirrorIdx = 0;
-let cachedMirrorTimestamp = 0;
-const HEALTHY_MIRROR_TTL_MS = 120_000;
-
-const REMOTE_LANGUAGE_SPECS: Record<
-  RemoteCodeLanguage,
-  {
-    pistonLanguage: string;
-    pistonVersion: string;
-    pistonFilename: string;
-    wandboxCompiler: string;
-    judge0Id: number;
+async function tryBackendExecuteRoute(
+  language: EngineRemoteLanguage,
+  code: string,
+  timeoutMs = 7000,
+): Promise<CodeExecutionResult | null> {
+  if (typeof window === "undefined") return null;
+  if (apiExecuteAvailable === false) return null;
+  if (
+    window.location.protocol !== "http:" &&
+    window.location.protocol !== "https:"
+  ) {
+    return null;
   }
-> = {
-  python: {
-    pistonLanguage: "python",
-    pistonVersion: "3.10.0",
-    pistonFilename: "main.py",
-    wandboxCompiler: "cpython-3.15.2",
-    judge0Id: 100,
-  },
-  cpp: {
-    pistonLanguage: "c++",
-    pistonVersion: "10.2.0",
-    pistonFilename: "main.cpp",
-    wandboxCompiler: "gcc-head",
-    judge0Id: 105,
-  },
-  php: {
-    pistonLanguage: "php",
-    pistonVersion: "8.2.3",
-    pistonFilename: "main.php",
-    wandboxCompiler: "php-8.3.12",
-    judge0Id: 98,
-  },
-  java: {
-    pistonLanguage: "java",
-    pistonVersion: "15.0.2",
-    pistonFilename: "Main.java",
-    wandboxCompiler: "openjdk-jdk-22+36",
-    judge0Id: 91,
-  },
-  go: {
-    pistonLanguage: "go",
-    pistonVersion: "1.16.2",
-    pistonFilename: "main.go",
-    wandboxCompiler: "go-1.27.4",
-    judge0Id: 107,
-  },
-  rust: {
-    pistonLanguage: "rust",
-    pistonVersion: "1.68.2",
-    pistonFilename: "main.rs",
-    wandboxCompiler: "rust-1.100.0",
-    judge0Id: 108,
-  },
-};
 
-const REMOTE_TIMEOUT_MS = 10_000;
-
-function buildPistonPayload(language: RemoteCodeLanguage, code: string) {
-  const spec = REMOTE_LANGUAGE_SPECS[language];
-  return {
-    language: spec.pistonLanguage,
-    version: spec.pistonVersion,
-    files: [{ name: spec.pistonFilename, content: code }],
-  };
-}
-
-function buildWandboxPayload(language: RemoteCodeLanguage, code: string) {
-  const spec = REMOTE_LANGUAGE_SPECS[language];
-  // Wandbox saves Java files as prog.java, so top-level public classes must be package-private
-  const normalizedCode =
-    language === "java"
-      ? code.replace(/\bpublic\s+(class\s+\w+)/g, "$1")
-      : code;
-  return {
-    compiler: spec.wandboxCompiler,
-    code: normalizedCode,
-  };
-}
-
-function buildJudge0Payload(language: RemoteCodeLanguage, code: string) {
-  return {
-    source_code: code,
-    language_id: REMOTE_LANGUAGE_SPECS[language].judge0Id,
-  };
-}
-
-async function fetchWithAbortTimeout(
-  url: string,
-  init: RequestInit,
-  timeoutMs = REMOTE_TIMEOUT_MS,
-): Promise<Response> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, {
-      ...init,
+    const response = await fetch("/api/execute", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ language, code }),
       signal: controller.signal,
     });
+
+    if (response.status === 404 || response.status === 405) {
+      apiExecuteAvailable = false;
+      return null;
+    }
+    if (!response.ok) {
+      return null;
+    }
+
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.includes("application/json")) {
+      apiExecuteAvailable = false;
+      return null;
+    }
+
+    const data = (await response.json()) as Partial<CodeExecutionResult>;
+    if (typeof data.stdout !== "string" && typeof data.stderr !== "string") {
+      return null;
+    }
+
+    apiExecuteAvailable = true;
+    return {
+      stdout: data.stdout ?? "",
+      stderr: data.stderr ?? "",
+      durationMs: Math.max(1, Number(data.durationMs ?? 1) || 1),
+      isError: Boolean(data.isError),
+    };
+  } catch {
+    return null;
   } finally {
-    clearTimeout(timeoutId);
-  }
-}
-
-async function tryPistonMirror(
-  url: string,
-  language: RemoteCodeLanguage,
-  code: string,
-  startedAt: number,
-): Promise<{ result?: CodeExecutionResult; shouldFallback: boolean; timedOut?: boolean }> {
-  try {
-    const response = await fetchWithAbortTimeout(
-      url,
-      {
-        method: "POST",
-        credentials: "omit",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildPistonPayload(language, code)),
-      },
-      REMOTE_TIMEOUT_MS,
-    );
-
-    if (!response.ok) {
-      return { shouldFallback: true };
-    }
-
-    const data = (await response.json()) as {
-      compile?: { stdout?: string; stderr?: string; code?: number };
-      run?: { stdout?: string; stderr?: string; code?: number };
-      message?: string;
-    };
-
-    if (data.message && !data.run && !data.compile) {
-      return { shouldFallback: true };
-    }
-
-    const compileErr = data.compile?.stderr?.trim() ?? "";
-    const runOut = data.run?.stdout ?? "";
-    const runErr = data.run?.stderr ?? "";
-    const combinedErr = [compileErr, runErr].filter(Boolean).join("\n");
-    const hasErr =
-      Boolean(combinedErr) ||
-      (typeof data.compile?.code === "number" && data.compile.code !== 0) ||
-      (typeof data.run?.code === "number" && data.run.code !== 0);
-
-    return {
-      shouldFallback: false,
-      result: {
-        stdout: runOut,
-        stderr: combinedErr,
-        durationMs: Math.round(performance.now() - startedAt),
-        isError: hasErr,
-      },
-    };
-  } catch (err) {
-    const timedOut = err instanceof Error && err.name === "AbortError";
-    return { shouldFallback: true, timedOut };
-  }
-}
-
-async function tryWandboxMirror(
-  url: string,
-  language: RemoteCodeLanguage,
-  code: string,
-  startedAt: number,
-): Promise<{ result?: CodeExecutionResult; shouldFallback: boolean; timedOut?: boolean }> {
-  try {
-    const response = await fetchWithAbortTimeout(
-      url,
-      {
-        method: "POST",
-        credentials: "omit",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildWandboxPayload(language, code)),
-      },
-      REMOTE_TIMEOUT_MS,
-    );
-
-    if (!response.ok) {
-      return { shouldFallback: true };
-    }
-
-    const data = (await response.json()) as {
-      status?: string;
-      signal?: string;
-      compiler_output?: string;
-      compiler_error?: string;
-      compiler_message?: string;
-      program_output?: string;
-      program_error?: string;
-      error?: string;
-    };
-
-    if (data.error && data.status === undefined) {
-      return { shouldFallback: true };
-    }
-
-    const stdout = data.program_output ?? "";
-    const compilerErr =
-      data.compiler_error?.trim() || data.compiler_message?.trim() || "";
-    const programErr = data.program_error?.trim() || "";
-    const signalMsg = data.signal ? `Terminated with signal: ${data.signal}` : "";
-    const combinedErr = [compilerErr, programErr, signalMsg]
-      .filter(Boolean)
-      .join("\n");
-    const exitNonZero =
-      typeof data.status === "string" && data.status.length > 0 && data.status !== "0";
-
-    return {
-      shouldFallback: false,
-      result: {
-        stdout,
-        stderr: combinedErr,
-        durationMs: Math.round(performance.now() - startedAt),
-        isError: exitNonZero || Boolean(combinedErr),
-      },
-    };
-  } catch (err) {
-    const timedOut = err instanceof Error && err.name === "AbortError";
-    return { shouldFallback: true, timedOut };
-  }
-}
-
-async function tryJudge0Mirror(
-  url: string,
-  language: RemoteCodeLanguage,
-  code: string,
-  startedAt: number,
-): Promise<{ result?: CodeExecutionResult; shouldFallback: boolean; timedOut?: boolean }> {
-  try {
-    const response = await fetchWithAbortTimeout(
-      url,
-      {
-        method: "POST",
-        credentials: "omit",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildJudge0Payload(language, code)),
-      },
-      REMOTE_TIMEOUT_MS,
-    );
-
-    if (!response.ok) {
-      return { shouldFallback: true };
-    }
-
-    const data = (await response.json()) as {
-      stdout?: string | null;
-      stderr?: string | null;
-      compile_output?: string | null;
-      message?: string | null;
-      status?: { id?: number; description?: string };
-    };
-
-    const stdout = data.stdout ?? "";
-    const compileErr = data.compile_output?.trim() ?? "";
-    const stderr = data.stderr?.trim() ?? "";
-    const statusMsg =
-      data.status?.id && data.status.id > 3
-        ? data.message?.trim() ||
-          (!compileErr && !stderr ? data.status.description ?? "" : "")
-        : "";
-
-    const combinedErr = [compileErr, stderr, statusMsg].filter(Boolean).join("\n");
-    const hasErr =
-      Boolean(combinedErr) || (typeof data.status?.id === "number" && data.status.id !== 3);
-
-    return {
-      shouldFallback: false,
-      result: {
-        stdout,
-        stderr: combinedErr,
-        durationMs: Math.round(performance.now() - startedAt),
-        isError: hasErr,
-      },
-    };
-  } catch (err) {
-    const timedOut = err instanceof Error && err.name === "AbortError";
-    return { shouldFallback: true, timedOut };
+    clearTimeout(timer);
   }
 }
 
@@ -632,8 +394,6 @@ async function runPistonCode(
   language: RemoteCodeLanguage,
   code: string,
 ): Promise<CodeExecutionResult> {
-  const startedAt = performance.now();
-
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return {
       stdout: "",
@@ -643,41 +403,217 @@ async function runPistonCode(
     };
   }
 
-  const orderedIndices = REMOTE_EXECUTION_MIRRORS.map((_, idx) => idx);
-  if (
-    cachedHealthyMirrorIdx > 0 &&
-    cachedHealthyMirrorIdx < REMOTE_EXECUTION_MIRRORS.length &&
-    Date.now() - cachedMirrorTimestamp < HEALTHY_MIRROR_TTL_MS
-  ) {
-    orderedIndices.splice(orderedIndices.indexOf(cachedHealthyMirrorIdx), 1);
-    orderedIndices.unshift(cachedHealthyMirrorIdx);
-  }
-
-  for (const idx of orderedIndices) {
-    const mirror = REMOTE_EXECUTION_MIRRORS[idx];
-    const attempt =
-      mirror.kind === "piston"
-        ? await tryPistonMirror(mirror.url, language, code, startedAt)
-        : mirror.kind === "wandbox"
-          ? await tryWandboxMirror(mirror.url, language, code, startedAt)
-          : await tryJudge0Mirror(mirror.url, language, code, startedAt);
-
-    if (attempt.result) {
-      cachedHealthyMirrorIdx = idx;
-      cachedMirrorTimestamp = Date.now();
-      return attempt.result;
-    }
-    if (!attempt.shouldFallback) {
-      break;
+  // Try /api/execute backend pool when deployed on Cloudflare Pages; skip on 404 static dev
+  if (apiExecuteAvailable !== false) {
+    const backendResult = await tryBackendExecuteRoute(language, code);
+    if (backendResult) {
+      return backendResult;
     }
   }
 
-  return {
-    stdout: "",
-    stderr: REMOTE_UNAVAILABLE_MESSAGE,
-    durationMs: Math.round(performance.now() - startedAt),
-    isError: true,
-  };
+  return executeRemoteWithRace(language, code, {
+    includeServerOnlyMirrors: false,
+    pistonTimeoutMs: 1500,
+    fallbackTimeoutMs: 9000,
+  });
+}
+
+let pyodideWorkerInstance: Worker | null = null;
+let pyodideWorkerReady = false;
+let pyodideJobSeq = 0;
+
+function getOrCreatePyodideWorker(): Worker | null {
+  if (typeof window === "undefined" || typeof Worker === "undefined") {
+    return null;
+  }
+  if (pyodideWorkerInstance) {
+    return pyodideWorkerInstance;
+  }
+
+  const workerSource = `
+    let pyodidePromise = null;
+    async function ensurePyodide() {
+      if (!pyodidePromise) {
+        importScripts("https://cdn.jsdelivr.net/pyodide/v0.27.4/full/pyodide.js");
+        pyodidePromise = loadPyodide({
+          indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.4/full/",
+        });
+      }
+      return pyodidePromise;
+    }
+
+    self.onmessage = async function(event) {
+      const { id, code } = event.data || {};
+      try {
+        const pyodide = await ensurePyodide();
+        await pyodide.runPythonAsync(
+          "import sys, io\\n_mytube_out = io.StringIO()\\n_mytube_err = io.StringIO()\\n_mytube_orig_out = sys.stdout\\n_mytube_orig_err = sys.stderr\\nsys.stdout = _mytube_out\\nsys.stderr = _mytube_err"
+        );
+        let runOk = true;
+        let uncaughtErr = "";
+        try {
+          await pyodide.runPythonAsync(code);
+        } catch (pyErr) {
+          runOk = false;
+          uncaughtErr = pyErr && pyErr.message ? pyErr.message : String(pyErr);
+        }
+        const stdout = pyodide.runPython("_mytube_out.getvalue()");
+        const pyStderr = pyodide.runPython("_mytube_err.getvalue()");
+        pyodide.runPython("sys.stdout = _mytube_orig_out\\nsys.stderr = _mytube_orig_err");
+        const stderr = [pyStderr ? pyStderr.trim() : "", uncaughtErr].filter(Boolean).join("\\n");
+        self.postMessage({ id, ready: true, ok: runOk && !stderr, stdout: stdout || "", stderr });
+      } catch (initErr) {
+        self.postMessage({
+          id,
+          ready: false,
+          ok: false,
+          stdout: "",
+          stderr: initErr && initErr.message ? initErr.message : String(initErr),
+        });
+      }
+    };
+  `;
+
+  const blob = new Blob([workerSource], { type: "application/javascript" });
+  const blobUrl = URL.createObjectURL(blob);
+  const worker = new Worker(blobUrl);
+  URL.revokeObjectURL(blobUrl);
+  pyodideWorkerInstance = worker;
+  return worker;
+}
+
+function runPyodideInWorker(
+  code: string,
+  timeoutMs: number,
+): Promise<CodeExecutionResult & { workerInitialized: boolean }> {
+  const startedAt = performance.now();
+  const worker = getOrCreatePyodideWorker();
+  if (!worker) {
+    return Promise.resolve({
+      stdout: "",
+      stderr: SANITIZED_MESSAGES.runner,
+      durationMs: 0,
+      isError: true,
+      workerInitialized: false,
+    });
+  }
+
+  pyodideJobSeq += 1;
+  const jobId = pyodideJobSeq;
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const cleanup = () => {
+      worker.removeEventListener("message", onMessage);
+      worker.removeEventListener("error", onError);
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      // Terminate hung worker to protect mobile RAM from infinite loops
+      worker.terminate();
+      pyodideWorkerInstance = null;
+      pyodideWorkerReady = false;
+      resolve({
+        stdout: "",
+        stderr: `Execution timed out after ${timeoutMs / 1000}s (check for infinite loops).`,
+        durationMs: Math.round(performance.now() - startedAt),
+        isError: true,
+        workerInitialized: pyodideWorkerReady,
+      });
+    }, timeoutMs);
+
+    const onMessage = (
+      event: MessageEvent<{
+        id?: number;
+        ready?: boolean;
+        ok?: boolean;
+        stdout?: string;
+        stderr?: string;
+      }>,
+    ) => {
+      if (event.data?.id !== jobId || settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      if (event.data.ready) {
+        pyodideWorkerReady = true;
+      }
+      resolve({
+        stdout: event.data.stdout ?? "",
+        stderr: event.data.stderr ?? "",
+        durationMs: Math.max(1, Math.round(performance.now() - startedAt)),
+        isError: !event.data.ok,
+        workerInitialized: Boolean(event.data.ready),
+      });
+    };
+
+    const onError = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      worker.terminate();
+      pyodideWorkerInstance = null;
+      pyodideWorkerReady = false;
+      resolve({
+        stdout: "",
+        stderr: SANITIZED_MESSAGES.runner,
+        durationMs: Math.round(performance.now() - startedAt),
+        isError: true,
+        workerInitialized: false,
+      });
+    };
+
+    worker.addEventListener("message", onMessage);
+    worker.addEventListener("error", onError);
+    worker.postMessage({ id: jobId, code });
+  });
+}
+
+async function runPythonFast(code: string): Promise<CodeExecutionResult> {
+  // Warm Pyodide executes Python 100% locally in <50ms without network roundtrips
+  if (pyodideWorkerReady) {
+    const res = await runPyodideInWorker(code, 5000);
+    if (res.workerInitialized) {
+      return {
+        stdout: res.stdout,
+        stderr: res.stderr,
+        durationMs: res.durationMs,
+        isError: res.isError,
+      };
+    }
+  }
+
+  // On cold load, race Pyodide WASM initialization against the remote engine race
+  try {
+    return await Promise.any([
+      runPyodideInWorker(code, 9000).then((res) => {
+        if (!res.workerInitialized) {
+          throw new Error("Pyodide cold load unavailable");
+        }
+        return {
+          stdout: res.stdout,
+          stderr: res.stderr,
+          durationMs: res.durationMs,
+          isError: res.isError,
+        };
+      }),
+      runPistonCode("python", code).then((res) => {
+        if (
+          res.isError &&
+          res.stderr.includes("Execution engines are taking longer than usual")
+        ) {
+          throw new Error("Remote fallback unavailable");
+        }
+        return res;
+      }),
+    ]);
+  } catch {
+    return runPistonCode("python", code);
+  }
 }
 
 export async function executeCode(
@@ -702,27 +638,88 @@ export async function executeCode(
     return runIsolatedTypeScript(code);
   }
 
+  if (language === "python") {
+    return runPythonFast(code);
+  }
+
   return runPistonCode(language, code);
 }
 
 /**
+ * Builds an isolated HTML document for a sandboxed iframe (`sandbox="allow-scripts"`)
+ * that intercepts console.log, console.warn, console.error, and uncaught errors and
+ * streams JSON-serializable messages back via window.parent.postMessage.
+ */
+export function buildSandboxedHtmlDoc(rawHtml: string, channelId: string): string {
+  const bridgeScript = `<script>
+(function() {
+  var CHANNEL = ${JSON.stringify(channelId)};
+  function safeSerialize(val) {
+    if (typeof val === "string") return val;
+    if (val === undefined) return "undefined";
+    if (val === null) return "null";
+    if (val instanceof Error) return val.message || String(val);
+    try { return JSON.stringify(val); } catch (e) { return String(val); }
+  }
+  function emit(level, args) {
+    try {
+      var text = Array.prototype.map.call(args, safeSerialize).join(" ");
+      window.parent.postMessage({ source: "mytube-sandbox", channelId: CHANNEL, level: level, text: text }, "*");
+    } catch (e) {}
+  }
+  var origLog = console.log, origWarn = console.warn, origErr = console.error;
+  console.log = function() { emit("log", arguments); if (origLog) origLog.apply(console, arguments); };
+  console.info = function() { emit("log", arguments); if (origLog) origLog.apply(console, arguments); };
+  console.warn = function() { emit("warn", arguments); if (origWarn) origWarn.apply(console, arguments); };
+  console.error = function() { emit("error", arguments); if (origErr) origErr.apply(console, arguments); };
+  window.addEventListener("error", function(ev) {
+    emit("error", [ev.message || "Runtime Error"]);
+  });
+})();
+</script>`;
+
+  if (/<head[^>]*>/i.test(rawHtml)) {
+    return rawHtml.replace(/<head[^>]*>/i, (match) => `${match}\n${bridgeScript}`);
+  }
+  if (/<body[^>]*>/i.test(rawHtml)) {
+    return rawHtml.replace(/<body[^>]*>/i, (match) => `${bridgeScript}\n${match}`);
+  }
+  return `<!DOCTYPE html><html><head>${bridgeScript}</head><body>${rawHtml}</body></html>`;
+}
+
+/**
  * High-speed workspace runner:
- * - JavaScript and TypeScript execute completely client-side inside an
- *   isolated Web Worker fast-path without touching external APIs.
- * - Remote languages (Python, PHP, C++, Java, Go, Rust) iterate through the
- *   multi-endpoint Piston -> mirror -> Wandbox -> Judge0 fallback chain with a
- *   10-second AbortController timeout per attempt.
+ * - Web (HTML/CSS/JS) builds an instant sandboxed DOM preview document.
+ * - JavaScript, TypeScript, and warm Python execute completely client-side
+ *   inside isolated Web Workers (5s infinite-loop guard) in <50ms.
+ * - Cold Python races in-browser Pyodide WASM against the remote mirror pool.
+ * - Other remote languages (PHP, C++, Java, Go, Rust) race Piston (`1500ms` cutoff)
+ *   alongside Godbolt / Wandbox / Judge0 with automatic 1x retry.
  */
 export async function executeWithPistonPrimary(
   language: WorkspaceExecutionLanguage,
   code: string,
 ): Promise<CodeExecutionResult> {
+  if (language === "web") {
+    return {
+      stdout: "DOM preview updated.",
+      stderr: "",
+      durationMs: 1,
+      isError: false,
+      htmlDoc: code,
+    };
+  }
+
   if (language === "javascript") {
     return runIsolatedJavaScript(code);
   }
 
   if (language === "typescript") {
     return runIsolatedTypeScript(code);
+  }
+
+  if (language === "python") {
+    return runPythonFast(code);
   }
 
   return runPistonCode(language, code);

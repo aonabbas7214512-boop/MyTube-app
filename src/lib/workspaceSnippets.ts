@@ -19,6 +19,89 @@ export const WORKSPACE_SNIPPET_CONFIG: Record<
   WorkspaceExecutionLanguage,
   LanguageBoilerplateConfig
 > = {
+  web: {
+    id: "web",
+    label: "HTML/JS",
+    filename: "index.html",
+    starterCode: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #0a0a0c;
+      color: #f4f4f6;
+      font-family: system-ui, sans-serif;
+    }
+    .card {
+      padding: 20px 24px;
+      border-radius: 14px;
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      background: #121218;
+      text-align: center;
+    }
+    button {
+      margin-top: 10px;
+      padding: 8px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #00e5ff;
+      color: #0a0a0c;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Live DOM Preview</h2>
+    <p id="status">Clicks: 0</p>
+    <button id="btn">Tap Me</button>
+  </div>
+  <script>
+    let count = 0;
+    console.log("HTML/CSS/JS sandbox ready!");
+    document.getElementById("btn").addEventListener("click", () => {
+      count += 1;
+      document.getElementById("status").textContent = "Clicks: " + count;
+      console.log("Button clicked:", count);
+    });
+  </script>
+</body>
+</html>
+`,
+    snippets: [
+      {
+        id: "web-div",
+        label: "div",
+        code: `<div class="box">\n  \n</div>`,
+      },
+      {
+        id: "web-btn",
+        label: "button",
+        code: `<button type="button" onclick="handleTap()">Click</button>`,
+      },
+      {
+        id: "web-script",
+        label: "script",
+        code: `<script>\n  console.log("Ready");\n</script>`,
+      },
+      {
+        id: "web-style",
+        label: "style",
+        code: `<style>\n  body { font-family: system-ui; }\n</style>`,
+      },
+      {
+        id: "web-log",
+        label: "console.log",
+        code: `console.log();`,
+        cursorBackOffset: 2,
+      },
+    ],
+  },
   javascript: {
     id: "javascript",
     label: "JavaScript",
