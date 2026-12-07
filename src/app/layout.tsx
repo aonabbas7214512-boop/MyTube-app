@@ -133,6 +133,24 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        {/* Google Analytics 4 */}
+        <Script
+          strategy="afterInteractive"
+          src="https://www.googletagmanager.com/gtag/js?id=G-N3ZP9E4X6J"
+        />
+        <Script
+          id="google-analytics"
+          strategy="afterInteractive"
+        >
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-N3ZP9E4X6J', {
+              page_path: window.location.pathname,
+            });
+          `}
+        </Script>
       </head>
       <body className="h-full overflow-hidden flex flex-col bg-[#0a0a0c] text-[#f4f4f6] selection:bg-[#00E5FF]/25 selection:text-[#00E5FF]">
         <MyTubeProvider>
