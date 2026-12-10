@@ -43,15 +43,7 @@ const ALLOWED_ORIGINS = new Set([
 function isAllowedOrigin(origin: string): boolean {
   if (ALLOWED_ORIGINS.has(origin)) return true;
 
-  try {
-    const url = new URL(origin);
-    return (
-      url.protocol === "https:" &&
-      url.hostname.endsWith(".pages.dev")
-    );
-  } catch {
-    return false;
-  }
+  return false;
 }
 
 function response(
@@ -140,10 +132,34 @@ export const onRequestPost = async ({
   }
 
   try {
-    const rawBody = await request.text();
-    if (rawBody.length > MAX_BODY_CHARS) {
+    if (!request.headers.get("Content-Type")?.toLowerCase().includes("application/json")) {
+      return response(request, { error: "Content-Type must be application/json." }, 415);
+    }
+
+    const declaredLength = Number(request.headers.get("Content-Length") || 0);
+    if (declaredLength > MAX_BODY_CHARS) {
       return response(request, { error: "Request is too large." }, 413);
     }
+
+    // Enforce the cap while streaming, including requests without Content-Length.
+    const reader = request.body?.getReader();
+    if (!reader) {
+      return response(request, { error: "Request body is required." }, 400);
+    }
+    const decoder = new TextDecoder();
+    let rawBody = "";
+    let bodySize = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bodySize += value.byteLength;
+      if (bodySize > MAX_BODY_CHARS) {
+        await reader.cancel();
+        return response(request, { error: "Request is too large." }, 413);
+      }
+      rawBody += decoder.decode(value, { stream: true });
+    }
+    rawBody += decoder.decode();
 
     let input: AiRequest;
     try {
