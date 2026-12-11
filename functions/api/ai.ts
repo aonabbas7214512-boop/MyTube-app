@@ -45,7 +45,15 @@ const ALLOWED_ORIGINS = new Set([
 function isAllowedOrigin(origin: string): boolean {
   if (ALLOWED_ORIGINS.has(origin)) return true;
 
-  return false;
+  try {
+    const url = new URL(origin);
+    return (
+      url.protocol === "https:" &&
+      url.hostname.endsWith(".mytube-app.pages.dev")
+    );
+  } catch {
+    return false;
+  }
 }
 
 function response(
