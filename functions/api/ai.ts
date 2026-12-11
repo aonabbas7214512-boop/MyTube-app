@@ -241,7 +241,13 @@ export const onRequestPost = async ({
     );
 
     if (!geminiResponse.ok) {
-      // Do not forward provider response bodies; they may contain internal details.
+      // Log provider diagnostics server-side only. Never return provider details or secrets to the browser.
+      const providerError = await geminiResponse.text();
+      console.error("[MyTube AI] Gemini request failed", {
+        status: geminiResponse.status,
+        model,
+        details: providerError.slice(0, 1500),
+      });
       const status = geminiResponse.status === 429 ? 503 : 502;
       return response(
         request,
