@@ -37,6 +37,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://mytub.me",
   "https://www.mytub.me",
   "https://26bc931a.mytube-app.pages.dev",
+  "https://47506471.mytube-app.pages.dev",
   "http://localhost:3000",
   "http://127.0.0.1:3000",
 ]);
